@@ -22,3 +22,12 @@ assert.equal(resultado(1200, 1081, 1254, true).estado, 'derrota');
 assert.equal(resultado(1300, 1081, 1254, true).estado, 'prazo');
 assert.equal(resultado(1300, 1081, 1254, false).estado, 'urgencia');
 console.log('ok: divergência do replay, simulação, composição e estados de resultado');
+
+const { efeitoTrecho, contornosSerra } = require('./piloto.js');
+const serra = D.fase(6);
+const pelotas = serra.pts.findIndex(([nome]) => nome === 'Pelotas');
+assert.equal(minutos(efeitoTrecho(serra, 0, pelotas)), 251);
+assert.equal(efeitoTrecho(fase, 0, 1), 0);
+const curvas = contornosSerra(16);
+assert(curvas.length >= 5 && curvas.every(curva => curva.length > 20));
+assert(curvas.flat().every(([x, y]) => Math.hypot(x, y) <= 1));

@@ -28,6 +28,20 @@
     return { estado, margem };
   }
 
+  const efeitoTrecho = (fase, a, b) => fase.D[a][b] - fase.K[a][b];
+
+  function contornosSerra(niveis) {
+    return Array.from({ length: niveis }, (_, i) => {
+      const nivel = i / niveis, escala = 1 - .92 * nivel;
+      return Array.from({ length: 57 }, (_, j) => {
+        const a = j * Math.PI / 28;
+        const irregular = .85 + .065 * Math.sin(3 * a + nivel) + .047 * Math.cos(5 * a - nivel * 2);
+        return [Math.cos(a) * irregular * escala - .14 * nivel,
+          Math.sin(a) * irregular * escala * (.96 - nivel * .18) - .34 * nivel];
+      });
+    });
+  }
+
   function criarSons() {
     const timbres = {
       parada: [560, .072, 'sine'],
@@ -35,6 +49,7 @@
       largada: [370, .11, 'triangle'],
       replay: [425, .053, 'sine'],
       chegada: [490, .14, 'triangle'],
+      controle: [385, .05, 'sine'],
     };
     let contexto, ativo, revisao = 0;
     function parar() {
@@ -150,7 +165,7 @@
     ctx.restore();
   }
 
-  const piloto = { primeiraDiferenca, simularEscolha, comporRota, resultado, criarSons, desenharComposicao };
+  const piloto = { primeiraDiferenca, simularEscolha, comporRota, resultado, efeitoTrecho, contornosSerra, criarSons, desenharComposicao };
   if (typeof module !== 'undefined' && module.exports) module.exports = piloto;
   else root.PilotoRotas = piloto;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

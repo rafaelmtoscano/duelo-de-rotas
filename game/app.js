@@ -184,7 +184,6 @@
       detalhe: { ligeiro: 'Antes de ir para a cidade mais perto, veja qual ficará isolada no final e como será a volta à base.', arquiteto: 'Agrupe antes de ordenar: decida quais cidades andam juntas e só depois a sequência.', revisor: 'Rotas que se cruzam quase sempre têm conserto: desfaça os cruzamentos.', lapidador: 'Às vezes basta tirar uma ou duas cidades do lugar e encaixá-las num trecho vizinho.', veterano: 'Uma rota boa às vezes exige aceitar um trecho pior para chegar a uma melhor.', exato: 'Contra o Exato, empatar já é vencer: você achou a melhor rota possível.' }[F.rival] });
     quadros = q; modo = 'replay'; replayIndice = piloto ? P1.primeiraDiferenca(rota, F.rivalRota) : 0;
     replayAuto = false; replayUltimo = performance.now();
-    $('replayAlternativas').open = piloto;
     $('resultado').hidden = true; hud(); atualizarReplay();
     $('replayTitulo').setAttribute('tabindex', '-1');
     $('replayTitulo').focus({ preventScroll: true });
@@ -272,7 +271,7 @@
     $('chips').innerHTML = plano ? F.pts.map((p, i) => i && !rota.includes(i) ? `<button class="chip" data-i="${i}" type="button">${p[0]}</button>` : '').join('') : '';
     $('chips').hidden = !plano || fechada();
     $('desfazer').disabled = !rota.length; $('pedir').innerHTML = fechada() ? 'Analisar<span class="so-largo"> a rota</span>' : '<span class="so-largo">Pedir dica</span><span class="so-estreito">Dica</span>'; $('largada').disabled = !fechada();
-    if (piloto && plano && fechada() && !aviso && !tarde && !urgTarde) $('dica').textContent = `Rota fechada · ${tm(F.tanque - kmr)} de folga. Rival: ${r}.`;
+    if (piloto && plano && fechada() && !aviso && !tarde && !urgTarde) $('dica').textContent = `Rota fechada · ${tm(F.tanque - kmr)} de folga.`;
     $('pedir').classList.toggle('analisar-rota', fechada());
     document.querySelector('.acoes').hidden = !plano;
     const modal = !$('resultado').hidden || !$('fases').hidden;
@@ -399,7 +398,7 @@
     if (piloto && modo === 'fim' && !$('resultado').hidden) {
       const painel = $('resultado').querySelector('.folha__in').getBoundingClientRect();
       const estreita = W < 761;
-      $('resultado').toggleAttribute('data-painel-alto', estreita && painel.top < 78);
+      $('resultado').toggleAttribute('data-painel-alto', estreita && painel.top < 160);
       const area = estreita ? { x: 0, y: 48, largura: W, altura: Math.max(110, painel.top - 55) }
         : { x: 20, y: 0, largura: painel.left - 40, altura: H };
       const entrada = parado ? 1 : clamp((now - fimEm) / 420, 0, 1);

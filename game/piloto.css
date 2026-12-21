@@ -105,6 +105,7 @@
     padding-inline: max(16px, env(safe-area-inset-left));
   }
   .piloto .topo { height: 61px; gap: 8px; }
+  .piloto .topo__fase { color: var(--ink); }
   .piloto .topo__fim { gap: 6px; }
   .piloto .topo__fase { font-size: 11px; }
   .piloto .tanque { top: calc(61px + env(safe-area-inset-top)); }
@@ -157,7 +158,7 @@
 .piloto #resultado .res__mais button { text-decoration-color: #191a1c88; }
 .piloto[data-modo="fim"] .tanque { visibility: hidden; }
 @media (max-width: 760px) {
-  .piloto #resultado .resultado-legenda { top: 17px; bottom: auto; }
+  .piloto #resultado .resultado-legenda { top: calc(66px + env(safe-area-inset-top)); bottom: auto; }
   .piloto #resultado[data-painel-alto] .resultado-legenda { display: none; }
 }
 .replay-leitura { min-height: 0; overflow-y: auto; }

@@ -1,0 +1,24 @@
+const assert = require('node:assert/strict');
+const D = require('./engine.js');
+const { primeiraDiferenca, simularEscolha, comporRota, resultado } = require('./piloto.js');
+const fase = D.fase(0);
+const jogador = [4, 3, 2, 1];
+const minutos = custo => Math.round(D.horas(custo) * 60);
+
+assert.equal(primeiraDiferenca(jogador, fase.rivalRota), 1);
+assert.equal(primeiraDiferenca(fase.rivalRota, fase.rivalRota), 0);
+const simulacao = simularEscolha(D, fase, [4], 2);
+assert.equal(minutos(simulacao.custo), 1024);
+assert.deepEqual(simulacao.rota.slice(0, 2), [4, 2]);
+assert.equal(simularEscolha(D, { ...fase, urgente: { i: 1, ate: 2 } }, [4], 2), null);
+const desenho = comporRota(fase.D, jogador);
+assert.deepEqual(desenho.map(p => p.cidade), [0, 4, 3, 2, 1, 0]);
+assert.equal(desenho[0].fracao, 0);
+assert.equal(desenho.at(-1).fracao, 1);
+assert(desenho.every((p, i) => !i || p.fracao > desenho[i - 1].fracao));
+assert.deepEqual(resultado(965, 1081, 1254, true), { estado: 'vitoria', margem: 116 });
+assert.equal(resultado(1081, 1081, 1254, true).estado, 'empate');
+assert.equal(resultado(1200, 1081, 1254, true).estado, 'derrota');
+assert.equal(resultado(1300, 1081, 1254, true).estado, 'prazo');
+assert.equal(resultado(1300, 1081, 1254, false).estado, 'urgencia');
+console.log('ok: divergência do replay, simulação, composição e estados de resultado');

@@ -1,0 +1,15 @@
+.jogo.piloto {
+  --p-bg: #191a1c;
+  --p-surface: #222427;
+  --p-ink: #f6f5ef;
+  --p-muted: #b7b9b9;
+  --p-accent: #e2f3a2;
+  --p-accent-ink: #191a1c;
+  --p-action: #e2f3a2;
+  --p-action-ink: #191a1c;
+  --rota-rival: #f1b6bb;
+  --rota-malha: #484c51;
+  --rota-relevo: #a9c9d1;
+  --rota-papel: #f6f5ef;
+  --display-weight: 500;
+}

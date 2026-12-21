@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="pt-BR" data-type="software" data-radius="soft" data-buttons="pill">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Criar uma rota · Duelo de Rotas</title>
+<meta name="description" content="Monte suas paradas no mapa, encontre a melhor ordem e leve a rota como imagem, texto ou link do Google Maps e do Waze.">
+<meta name="theme-color" content="#111111">
+<link rel="icon" href="favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/system.css">
+<link rel="stylesheet" href="assets/motion/motion.css">
+<style>
+:root {
+  --p-bg: #111111; --p-surface: #1c1c1c; --p-ink: #f2f2f2; --p-muted: #8f8f8f;
+  --p-accent: #a08672; --p-accent-ink: #111111; --p-action: #a08672; --p-action-ink: #111111;
+  --p-inv-bg: #f2f2f2; --p-inv-surface: #e0e0e0; --p-inv-ink: #111111; --p-inv-muted: #5c5c5c;
+  --p-inv-accent: #a08672; --p-inv-accent-ink: #111111; --p-inv-action: #a08672; --p-inv-action-ink: #111111;
+  --font-display: "Epilogue", system-ui, sans-serif;
+  --font-text: "Epilogue", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 400; --display-tracking: -0.035em; --ly-scale: 0.97;
+}
+</style>
+<link rel="stylesheet" href="planner/vendor/leaflet.css">
+<link rel="stylesheet" href="planner/planner.css?v=15">
+</head>
+<body class="criador">
+<header class="pl-topo">
+  <a class="marca" href="index.html" aria-label="Duelo de Rotas, voltar à página inicial"><span class="mark" data-mark="stack" aria-hidden="true"></span><span>Duelo de Rotas</span></a>
+  <nav aria-label="Navegação"><a href="jogar.html">Jogar</a><span aria-current="page">Criar rota</span></nav>
+</header>
+<main class="pl">
+  <div class="pl-mapa">
+    <div id="mapaCriador" aria-label="Mapa das paradas. Toque para marcar um ponto."></div>
+    <div class="pl-enquadrar"><button id="enquadrar" type="button" class="btn btn--secondary btn--sm">Ver toda a rota</button></div>
+  </div>
+  <div class="pl-painel">
+    <h1>Monte sua rota em três passos.</h1>
+    <ol class="passos">
+      <li class="passo">
+        <div class="passo__cab"><h2><span class="passo__n">1</span>Paradas</h2><span id="contador" class="micro"></span></div>
+        <form class="busca" id="busca"><label class="sr" for="cidade">Cidade ou coordenadas</label><input id="cidade" list="cidades" placeholder="Cidade ou -23.5, -46.6" autocomplete="off"><datalist id="cidades"></datalist><button class="btn btn--secondary" type="submit">Adicionar</button></form>
+        <p class="micro">Ou toque no mapa. A primeira parada é a saída.</p>
+        <ol id="paradas" class="paradas"></ol>
+      </li>
+      <li class="passo">
+        <div class="passo__cab"><h2><span class="passo__n">2</span>Melhor ordem</h2><button id="desfazerMudanca" class="texto-acao" type="button">Desfazer</button></div>
+        <div class="resultado"><p class="resultado__tempo" id="tempo">—</p><p class="micro" id="distancia"></p><p class="ganho" id="ganho" hidden></p></div>
+        <label class="troca"><input type="checkbox" id="retorno" checked> Voltar à saída no fim</label>
+        <button class="btn btn--primary btn--wide" id="otimizar" type="button">Encontrar a melhor ordem</button>
+        <button class="btn btn--secondary btn--wide" id="ruas" type="button">Usar tempos das ruas</button>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+      </li>
+      <li class="passo">
+        <div class="passo__cab"><h2><span class="passo__n">3</span>Levar a rota</h2></div>
+        <div class="levar"><a class="btn btn--secondary" id="mapsBtn" target="_blank" rel="noopener noreferrer">Google Maps</a><a class="btn btn--secondary" id="wazeBtn" target="_blank" rel="noopener noreferrer">Waze</a><button class="btn btn--secondary" id="png" type="button">Imagem</button></div>
+        <details class="mais"><summary>Todos os links e arquivos</summary>
+          <p class="micro" id="mapsNota"></p><div id="mapsLinks" class="lista-links"></div>
+          <p class="micro">Waze abre uma parada por vez:</p><div id="wazeLinks" class="lista-links"></div>
+          <div class="levar"><button class="btn btn--secondary btn--sm" id="txt" type="button">Texto</button><button class="btn btn--secondary btn--sm" id="json" type="button">Arquivo JSON</button><button class="btn btn--secondary btn--sm" id="importar" type="button">Abrir JSON</button></div>
+          <input type="file" id="arquivo" accept="application/json,.json" hidden>
+        </details>
+      </li>
+    </ol>
+    <details class="mais opcoes"><summary>Nome, observações e mais</summary>
+      <label for="titulo">Nome do roteiro</label><input id="titulo" maxlength="100">
+      <label for="notas">Observações</label><textarea id="notas" maxlength="2000" rows="3" placeholder="Vão na imagem e no texto."></textarea>
+      <label class="troca"><input type="checkbox" id="destino"> Sem volta: a última parada é o destino</label>
+      <div class="levar"><button class="btn btn--secondary btn--sm" id="exemplo" type="button">Carregar exemplo</button><button class="btn btn--secondary btn--sm" id="nova" type="button">Começar do zero</button></div>
+      <p class="micro" id="salvo">Tudo fica salvo neste navegador.</p>
+      <p class="micro">Tempos estimados por linha reta × 1,25 a 70 km/h. Os tempos das ruas vêm do OSRM, sem trânsito ao vivo e sem o tempo parado em cada entrega.</p>
+    </details>
+  </div>
+</main>
+<script src="game/engine.js?v=15"></script><script src="planner/vendor/leaflet.js"></script><script src="planner/core.js?v=11"></script><script src="planner/export.js?v=15"></script><script src="planner/app.js?v=16"></script>
+</body></html>

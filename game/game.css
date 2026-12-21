@@ -1,0 +1,188 @@
+/* Tela do jogo. Tokens, botões e marca vêm de assets/system.css (taste-skill); aqui só o que é do tabuleiro. */
+html, body.jogo { height: 100%; }
+body.jogo { overflow: hidden; background: var(--bg); color: var(--ink); touch-action: manipulation; }
+#mapa { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+.mono { font-family: var(--font-mono); }
+
+.topo, .tanque, .base { position: fixed; left: 0; right: 0; z-index: 2; pointer-events: none;
+  padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
+.topo > *, .base > * { pointer-events: auto; }
+.topo { top: env(safe-area-inset-top, 0px); height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.marca { display: inline-flex; align-items: center; gap: 10px; font: var(--display-weight) 20px/1 var(--font-display); letter-spacing: -.02em; color: var(--ink); min-height: 44px; }
+.topo__fase { margin: 0; font: 500 15px/1.3 var(--font-text); text-align: center; }
+.topo__fim { display: flex; align-items: center; gap: 12px; }
+.topo__rival { font: 500 14px/1.3 var(--font-text); color: var(--muted); }
+
+.tanque { top: calc(64px + env(safe-area-inset-top, 0px)); display: grid; gap: 6px; }
+.tanque__txt { display: flex; justify-content: space-between; gap: 16px; font: 400 13px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; }
+.tanque__txt span:last-child { color: var(--muted); }
+.tanque__barra { height: 8px; border-radius: 4px; background: color-mix(in oklab, var(--ink) 14%, transparent); overflow: hidden; }
+.tanque__barra i { display: block; height: 100%; width: 100%; border-radius: 4px; background: var(--accent); transform-origin: left; transition: transform .35s var(--ease); }
+.tanque.seco .tanque__txt span:first-child { color: var(--accent); }
+
+.base { bottom: 0; padding-bottom: max(16px, env(safe-area-inset-bottom, 0px)); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 20px; align-items: end; }
+.dica { grid-column: 1 / -1; margin: 0; font: 400 16px/1.4 var(--font-text); min-height: 22px; text-wrap: balance; }
+.chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { flex: none; height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: color-mix(in oklab, var(--bg) 82%, transparent); color: var(--ink);
+  font: 500 14px/1 var(--font-text); cursor: pointer; transition: background-color var(--dur) var(--ease), transform var(--dur) var(--ease); }
+.chip:hover { background: color-mix(in oklab, var(--ink) 14%, var(--bg)); transform: translateY(-1px); }
+.chip:active { transform: translateY(1px) scale(.985); }
+.acoes { display: flex; gap: 8px; }
+.btn:disabled { opacity: .4; cursor: default; }
+
+.folha { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; padding: 20px; background: color-mix(in oklab, var(--bg) 78%, transparent); overflow: auto; }
+.folha__in { width: min(100%, 760px); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 24px; display: grid; gap: 20px; }
+.folha__in--res { width: min(100%, 480px); gap: 16px; }
+.folha__topo { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.folha h2 { margin: 0; font: var(--display-weight) 28px/1.1 var(--font-display); letter-spacing: var(--display-tracking); text-wrap: balance; }
+.folha p { margin: 0; }
+.grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.tile { display: grid; gap: 6px; align-content: start; text-align: left; padding: 16px; min-height: 132px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+  font: inherit; cursor: pointer; transition: transform var(--dur) var(--ease), border-color var(--dur) var(--ease); }
+.tile:not(:disabled):hover { transform: translateY(-2px); border-color: var(--line-strong); }
+.tile:disabled { opacity: .45; cursor: default; }
+.tile b { font: var(--display-weight) 20px/1.1 var(--font-display); letter-spacing: -.02em; }
+.tile small { font-size: 14px; color: var(--muted); line-height: 1.35; }
+.tile--dia { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.tile--dia small { color: color-mix(in oklab, var(--accent-ink) 78%, var(--accent)); }
+.selos { display: flex; gap: 8px; }
+.selos i, .tile__s i { display: block; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--line-strong); }
+.selos i.on { background: var(--accent); border-color: var(--accent); }
+.tile__s { display: flex; gap: 4px; margin-top: auto; }
+.tile__s i { width: 12px; height: 12px; border-width: 1.5px; border-color: currentColor; opacity: .45; }
+.tile__s i.on { background: currentColor; opacity: 1; }
+.placar { margin: 0; display: grid; }
+.placar div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+.placar dt { color: var(--muted); }
+.placar dd { margin: 0; font: 400 14px/1.6 var(--font-mono); font-variant-numeric: tabular-nums; }
+.res__acoes { display: grid; gap: 8px; }
+.res__acoes .btn { width: 100%; }
+
+body.arte-limpa .topo, body.arte-limpa .tanque, body.arte-limpa .base { display: none; }
+
+@media (max-width: 760px) {
+  .grade { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .topo__fase { display: none; }
+  .topo__rival { display: none; }
+  .base { grid-template-columns: minmax(0, 1fr); }
+  .acoes { display: grid; grid-template-columns: 1fr 1fr; }
+  .acoes .btn--primary { grid-column: 1 / -1; }
+  .acoes .btn { padding: 0 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .tanque__barra i, .chip, .tile { transition: none; } }
+
+/* mundos, patente e desafio do dia na folha de fases */
+.resumo, .mundo, .tile--dia { grid-column: 1 / -1; }
+.resumo { font-size: 16px; }
+.resumo b { font: var(--display-weight) 20px/1.1 var(--font-display); letter-spacing: -.02em; color: var(--accent); }
+.mundo { margin: 8px 0 0; font: var(--display-weight) 20px/1.2 var(--font-display); letter-spacing: -.02em; display: grid; gap: 2px; }
+.mundo small { font: 400 14px/1.4 var(--font-text); letter-spacing: 0; color: var(--muted); }
+.tile { min-height: 116px; }
+.tile--dia { min-height: 0; }
+.folha__in { max-height: calc(100% - 8px); overflow: auto; }
+@media (max-width: 760px) { .acoes .btn--primary { grid-column: 1 / -1; } .topo__fim #som { display: none; } }
+
+/* análise pós-corrida: os números ao lado do mapa, que continua visível */
+.analise { grid-column: 1 / -1; margin: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0 24px; padding: 4px 16px; background: color-mix(in oklab, var(--surface) 92%, transparent); border: 1px solid var(--line); border-radius: var(--r-md); }
+.analise div { grid-column: span 2; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.analise dt { color: var(--muted); font-size: 14px; }
+.analise dd { margin: 0; font: 400 13px/1.5 var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; }
+.chip--forte { background: var(--action); color: var(--action-ink); border-color: transparent; }
+.chip--forte:hover { background: color-mix(in oklab, var(--action) 84%, var(--bg)); }
+.analise .longa { grid-column: span 3; }
+@media (max-width: 1100px) { .analise { grid-template-columns: minmax(0, 1fr); } .analise div, .analise .longa { grid-column: 1 / -1; } }
+
+/* ---------- celular: menos coisas na tela ----------
+   Em cima, só a marca, a fase e o botão de fases. Embaixo, uma frase, três ações curtas numa linha e a largada.
+   O som vai para a folha de fases; os tempos aparecem só no trecho recém-traçado (app.js). */
+.so-estreito { display: none; }
+.par { display: flex; gap: 8px; }
+@media (max-width: 760px) {
+  .so-largo { display: none; }
+  .so-estreito { display: inline; }
+  .topo { height: 56px; gap: 10px; }
+  .marca__nome, .topo__rival, .topo__fim #som, .topo__fim > a { display: none; }
+  .topo__fase { display: block; flex: 1; min-width: 0; text-align: left; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tanque { top: calc(56px + env(safe-area-inset-top, 0px)); }
+  .base { gap: 8px; padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)); }
+  .dica { font-size: 15px; line-height: 1.35; min-height: 0; }
+  .acoes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .acoes .btn { height: 44px; padding: 0 8px; font-size: 14px; }
+  .acoes .btn--primary { grid-column: 1 / -1; height: 48px; font-size: 16px; }
+  .analise { padding: 2px 12px; }
+  .analise div:nth-child(-n+2) { display: none; }
+  .folha { padding: 12px; }
+  .folha__in { padding: 16px; gap: 14px; }
+  .folha h2 { font-size: 24px; }
+  .tile { padding: 12px; min-height: 0; }
+  .tile b { font-size: 18px; }
+}
+/* no toque as cidades se escolhem no mapa; a lista de paradas continua existindo para leitor de tela */
+@media (max-width: 760px) and (pointer: coarse) {
+  #chips:not(:has([data-fechar])) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
+/* celular: as fases viram uma lista, uma por linha, com os selos à direita */
+@media (max-width: 760px) {
+  .grade { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .tile { grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; align-items: center; }
+  .tile b, .tile small { grid-column: 1; }
+  .tile__s { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
+  .mundo { margin-top: 12px; }
+}
+
+/* Aprender no próprio ritmo, sem desaparecer antes da leitura. */
+[hidden] { display: none !important; }
+.replay-painel { grid-column: 1 / -1; width: min(680px, 100%); margin: 0 auto; padding: 16px 20px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 16px; max-height: 48vh; overflow-y: auto; }
+.replay-cab, .replay-controles { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.replay-cab > span { color: var(--accent); font: 12px var(--font-mono); }
+.replay-painel h2 { font: 500 19px/1.3 var(--font-display); margin: 6px 0; }
+.replay-painel p { margin: 8px 0; font-size: 15px; line-height: 1.45; }
+.replay-painel summary { cursor: pointer; padding: 10px 0; color: var(--accent); }
+.replay-painel ul { list-style: none; padding: 0; margin: 8px 0; }
+.replay-painel li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.replay-painel li.escolhida { color: var(--accent); }
+.replay-controles { justify-content: flex-end; margin-top: 10px; }
+.replay-painel .chip { height: 38px; }
+@media (max-width: 760px) { .replay-painel { padding: 10px 12px; } .replay-painel p { font-size: 14px; } .replay-controles .chip { padding: 0 10px; } .replay-painel h2 { font-size: 17px; } }
+/* A explicação pode rolar, mas os controles ficam sempre alcançáveis. */
+.replay-painel { display: flex; flex-direction: column; overflow: hidden; }
+.replay-cab, .replay-painel > h2, .replay-painel > p, .replay-controles { flex-shrink: 0; }
+.replay-painel details { min-height: 0; overflow-y: auto; }
+
+/* resultado enxuto: duas ações e uma linha de links */
+.res__mais { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; }
+.res__mais button { min-height: 44px; padding: 0 2px; border: 0; background: none; color: var(--accent); font: 500 14px var(--font-text); cursor: pointer; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: color-mix(in oklab, var(--accent) 40%, transparent); }
+.res__mais button:hover { text-decoration-color: var(--accent); }
+.res__mais button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+@media (prefers-reduced-motion: no-preference) {
+  #resultado:not([hidden]) .folha__in { animation: sobe .38s cubic-bezier(.2,.8,.2,1); }
+  #resultado:not([hidden]) .selos i.on { animation: estala .42s cubic-bezier(.3,1.6,.5,1) backwards; }
+  #resultado:not([hidden]) .selos i.on:nth-child(2) { animation-delay: .12s; }
+  #resultado:not([hidden]) .selos i.on:nth-child(3) { animation-delay: .24s; }
+}
+@keyframes sobe { from { opacity: 0; transform: translateY(18px); } }
+@keyframes estala { from { transform: scale(0); } }
+@media (max-width: 760px) { .acoes { grid-template-columns: 1fr 1fr; } }
+
+/* ---------- acabamento premium (paleta grafite e bronze) ----------
+   Painéis de vidro fosco sobre o mapa, barra do prazo em linha fina, menos contorno e mais respiro. */
+body.jogo { background: radial-gradient(120% 90% at 50% 40%, #171717 0%, var(--bg) 70%); }
+.topo__fase { font: 400 14px/1.3 var(--font-text); color: var(--muted); letter-spacing: .01em; }
+.tanque { gap: 8px; }
+.tanque__txt { font: 400 12px/1.2 var(--font-mono); color: var(--muted); letter-spacing: .02em; }
+.tanque__txt span:first-child { color: var(--ink); }
+.tanque__barra { height: 2px; border-radius: 1px; background: color-mix(in oklab, var(--ink) 10%, transparent); }
+.tanque__barra i { border-radius: 1px; }
+.chip { border-color: color-mix(in oklab, var(--ink) 12%, transparent); background: color-mix(in oklab, var(--surface) 70%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); font-weight: 400; }
+.dica { font-size: 15px; color: color-mix(in oklab, var(--ink) 86%, var(--bg)); }
+.folha { background: color-mix(in oklab, var(--bg) 62%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.folha__in { background: color-mix(in oklab, var(--surface) 88%, transparent); border-color: color-mix(in oklab, var(--ink) 9%, transparent); border-radius: 20px; box-shadow: 0 30px 80px -20px #000c; }
+.replay-painel, .analise { background: color-mix(in oklab, var(--surface) 80%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-color: color-mix(in oklab, var(--ink) 9%, transparent); box-shadow: 0 24px 60px -24px #000b; }
+.selos i { width: 22px; height: 22px; border-width: 1.5px; }
+.folha h2 { font-weight: 400; }
+.placar dt { font-size: 14px; }
+.placar dd { font-size: 15px; }
+.tile { background: color-mix(in oklab, var(--bg) 70%, transparent); border-color: color-mix(in oklab, var(--ink) 8%, transparent); }
+.tile--dia { background: var(--accent); }

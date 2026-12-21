@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="pt-BR" data-type="software" data-radius="soft" data-buttons="pill">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jogar Duelo de Rotas</title>
+<meta name="description" content="Trace a rota do caminhão cidade por cidade e dispute a corrida contra um algoritmo de roteirização.">
+<meta name="theme-color" content="#111111">
+<link rel="icon" href="favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/system.css">
+<link rel="stylesheet" href="assets/motion/motion.css">
+<style>
+:root {
+  --p-bg: #111111; --p-surface: #1c1c1c; --p-ink: #f2f2f2; --p-muted: #8f8f8f;
+  --p-accent: #a08672; --p-accent-ink: #111111; --p-action: #a08672; --p-action-ink: #111111;
+  --p-inv-bg: #f2f2f2; --p-inv-surface: #e0e0e0; --p-inv-ink: #111111; --p-inv-muted: #5c5c5c;
+  --p-inv-accent: #a08672; --p-inv-accent-ink: #111111; --p-inv-action: #a08672; --p-inv-action-ink: #111111;
+  --font-display: "Epilogue", system-ui, sans-serif;
+  --font-text: "Epilogue", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 400; --display-tracking: -0.035em; --ly-scale: 0.97;
+}
+</style>
+<link rel="stylesheet" href="game/game.css?v=15">
+</head>
+<body class="jogo">
+<canvas id="mapa" role="img" aria-label="Mapa da fase com a base e as cidades da rota. As cidades também estão na lista de paradas abaixo do mapa."></canvas>
+
+<header class="topo">
+  <a class="marca" href="index.html" aria-label="Duelo de Rotas, voltar à página inicial"><span class="mark" data-mark="stack" aria-hidden="true"></span><span class="marca__nome">Duelo de Rotas</span></a>
+  <p class="topo__fase" id="faseTxt"></p>
+  <div class="topo__fim">
+    <button class="btn btn--secondary btn--sm" id="abrirFases" type="button">Fases</button>
+  </div>
+</header>
+
+<div class="tanque">
+  <div class="tanque__txt"><span id="rodado"></span><span id="tanqueTxt"></span></div>
+  <div class="tanque__barra"><i id="tanqueFill"></i></div>
+</div>
+
+<footer class="base">
+  <section id="replayPainel" class="replay-painel" aria-label="Decisões do algoritmo" hidden>
+    <div class="replay-cab"><span id="replayEtapa"></span><button class="chip" id="replayFechar" type="button">Fechar replay</button></div>
+    <h2 id="replayTitulo"></h2><p id="replayTexto" aria-live="polite"></p>
+    <details><summary>Por que essa escolha? Ver alternativas</summary><ul id="replayOpcoes"></ul><p id="replayDetalhe"></p></details>
+    <div class="replay-controles"><button class="chip" id="replayAnterior" type="button">Anterior</button><button class="chip" id="replayPlay" type="button" aria-pressed="false">Reproduzir</button><button class="chip chip--forte" id="replayProximo" type="button">Próximo passo</button></div>
+  </section>
+  <p class="dica" id="dica" role="status"></p>
+  <dl class="analise" id="analise" hidden></dl>
+  <div class="chips" id="chips" aria-label="Paradas que faltam"></div>
+  <div class="acoes">
+    <button class="btn btn--secondary" id="desfazer" type="button">Desfazer<span class="so-largo"> parada</span></button>
+    <button class="btn btn--secondary" id="pedir" title="Dicas e análise antes da corrida limitam a tentativa a 2 selos" type="button">Pedir dica</button>
+    <button class="btn btn--primary" id="largada" type="button">Dar a largada</button>
+  </div>
+</footer>
+
+<div class="folha" id="fases" role="dialog" aria-modal="true" aria-labelledby="fasesT" hidden>
+  <div class="folha__in">
+    <div class="folha__topo"><h2 id="fasesT"><span class="so-largo">Mundos e fases</span><span class="so-estreito">Fases</span></h2><div class="par"><a class="btn btn--secondary btn--sm" href="criar.html">Criar rota</a><button class="btn btn--secondary btn--sm" id="som2" type="button" aria-pressed="true">Som ligado</button><button class="btn btn--secondary btn--sm" id="fecharFases" type="button">Fechar</button></div></div>
+    <div class="grade" id="grade"></div>
+  </div>
+</div>
+
+<div class="folha" id="resultado" role="dialog" aria-modal="true" aria-labelledby="resT" hidden>
+  <div class="folha__in folha__in--res">
+    <div class="selos" id="selos" role="img"></div>
+    <h2 id="resT"></h2>
+    <p id="resP"></p>
+    <dl class="placar" id="placar"></dl>
+    <div class="res__acoes" id="resAcoes"></div>
+    <div class="res__mais" id="resMais"></div>
+  </div>
+</div>
+
+<script src="game/engine.js?v=15"></script>
+<script src="game/app.js?v=15"></script>
+</body>
+</html>

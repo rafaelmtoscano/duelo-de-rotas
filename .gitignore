@@ -1,0 +1,14 @@
+# Arquivos locais do sistema e editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Artefatos e perfis temporários de ferramentas
+.taste-skill/
+node_modules/
+coverage/
+*.log
+.env
+.env.*
+!.env.example

@@ -210,7 +210,17 @@
     return chave;
   }
 
-  const piloto = { decisaoChave, reordenar, registrarTempo, primeiraDiferenca, simularEscolha, comporRota, resultado, faseLiberada, criarTreino, efeitoTrecho, contornosSerra, criarSons, desenharComposicao };
+  // Compara a mesma posição nas duas viagens, incluindo o retorno.
+  function compararTrechos(matriz, jogador, rival) {
+    const caminho = ordem => [0, ...ordem, 0];
+    const a = caminho(jogador), b = caminho(rival);
+    return a.slice(1).map((para, i) => {
+      const eu = matriz[a[i]][para], outro = matriz[b[i]][b[i+1]];
+      return { jogador:[a[i],para], rival:[b[i],b[i+1]], eu, outro, ganho: outro - eu };
+    });
+  }
+
+  const piloto = { compararTrechos, decisaoChave, reordenar, registrarTempo, primeiraDiferenca, simularEscolha, comporRota, resultado, faseLiberada, criarTreino, efeitoTrecho, contornosSerra, criarSons, desenharComposicao };
   if (typeof module !== 'undefined' && module.exports) module.exports = piloto;
   else root.PilotoRotas = piloto;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

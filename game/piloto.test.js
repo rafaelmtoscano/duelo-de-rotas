@@ -66,3 +66,13 @@ const chave = decisaoChave(D,treino,treino.rivalRota);
 assert(chave.perda > 0);
 assert.equal(simularEscolha(D,treino,chave.prefixo,chave.sugestao).custo,chave.antes);
 assert.equal(decisaoChave(D,{...fase,urgente:{i:1,ate:1}},jogador).perda,Infinity);
+
+const { compararTrechos } = require('./piloto.js');
+for (const f of [...D.FASES.map((_,i)=>D.fase(i)),treino,treinoSerra,D.diario('2026-12-21')]) {
+  const trechos = compararTrechos(f.D,f.melhorRota,f.rivalRota);
+  assert.equal(trechos.length,f.paradas+1);
+  assert.equal(trechos.at(-1).jogador[1],0);
+  assert.equal(trechos.at(-1).rival[1],0);
+  assert(Math.abs(trechos.reduce((s,t)=>s+t.ganho,0)-(f.rivalKm-f.melhorKm)) < 1e-6);
+  assert(compararTrechos(f.D,f.rivalRota,f.rivalRota).every(t=>t.ganho===0));
+}

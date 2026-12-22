@@ -91,7 +91,7 @@
     const seu = rodado(), urg = F.urgente, ok = D.valida(rota, urg), r = F.rivalNome;
     const antes = selosTotal();
     const st = Math.min(D.estrelas(seu, F, rota), usouDica ? 2 : 3);
-    const naMelhor = D.noPrazo(seu, F, rota) && seu <= F.melhorKm * 1.005;
+    const naMelhor = D.noPrazo(seu, F, rota) && seu <= F.melhorKm + 1e-6;
     res = { seu, st, chave: P1.decisaoChave(D,F,rota) }; modo = 'fim'; fimEm = performance.now();
     const anterior = save.tempos[F.id];
     const tempos = P1.registrarTempo(anterior, seu, st > 0);
@@ -346,15 +346,49 @@
     limparEdicao();
     tocar('controle');
     const d = D.diario(hoje()), [a, m, dd] = d.data.split('-'), selos = n => `<span class="tile__s">${[1, 2, 3].map(k => `<i class="${k <= n ? 'on' : ''}"></i>`).join('')}</span>`, tot = selosTotal();
-    let h = `<p class="resumo"><b>${patente(tot)}</b> · ${tot} de ${FASES.length * 3} selos</p>`
-      + `<button class="tile tile--dia" data-dia type="button"><b>Desafio diário</b><small>${dd}/${m}/${a} · ${d.mundoNome} · ${d.regiaoNome} · 10 paradas${save.dia.seq > 1 && (save.dia.ult === hoje() || save.dia.ult === ontem()) ? ' · sequência de ' + save.dia.seq + ' dias' : ''}</small>${selos(save.e[d.id] || 0)}</button>`;
+    let h = `<button class="tile tile--dia" data-dia type="button"><b>Desafio diário</b><small>${dd}/${m}/${a} · ${d.mundoNome} · ${d.regiaoNome} · 10 paradas${save.dia.seq > 1 && (save.dia.ult === hoje() || save.dia.ult === ontem()) ? ' · sequência de ' + save.dia.seq + ' dias' : ''}</small>${selos(save.e[d.id] || 0)}</button>`;
     h += '<button class="tile tile--treino" data-treino="caixeiro" type="button"><b>Caixeiro viajante</b><small>Treino · 3 paradas</small></button>' +
       '<button class="tile tile--treino" data-treino="serra" type="button"><b>Treino de serra</b><small>Treino · 5 paradas</small></button>';
-    D.MUNDOS.forEach((mu, k) => {
-      h += `<h3 class="mundo">Mundo ${k + 1} · ${mu.nome}<small>${FASES.reduce((s, f) => s + (f.mundo === k ? save.e[f.id] || 0 : 0), 0)} de 9 selos.</small></h3>`
-        + FASES.map((f, i) => f.mundo !== k ? '' : `<button class="tile" data-i="${i}" type="button"${liberada(i) ? '' : ' disabled'}><b>Fase ${i + 1}</b><small>${f.regiaoNome} · ${f.paradas} paradas · ${f.rivalNome}${liberada(i) ? '' : ` · Requer fase ${i}`}</small>${selos(save.e[f.id] || 0)}</button>`).join('');
-    });
-    $('grade').innerHTML = h; $('fases').hidden = false; hud(); $('grade').querySelector('button').focus();
+    const proxima = FASES.findIndex((f,i) => liberada(i) && !save.e[f.id]);
+    const coresMundo = ['#e2f3a2','#a9c9d1','#ffad92','#f1b6bb','#eac888','#cbbbf7'];
+    const trofeus = FASES.filter(f => save.e[f.id] === 3).length;
+    const completos = FASES.filter(f => save.e[f.id]).length;
+    const mapa = D.MUNDOS.map((mu,k) => {
+      const inicio = k * 3;
+      const pontos = FASES.slice(inicio,inicio+3).map(f => save.e[f.id] || 0);
+      const total = pontos.reduce((a,b) => a+b,0);
+      const atual = proxima >= inicio && proxima < inicio+3;
+      const titulo = total === 9 ? '✦ Perfeito' : pontos.every(Boolean) ? '✓ Concluído' : atual ? 'Em curso' : 'Bloqueado';
+      const trilhas = contornos.filter((_,i) => i%2 === 0).map(c =>
+        '<path d="M' + c.map(([x,y]) => (148+x*152).toFixed(1)+','+(72+y*78).toFixed(1)).join('L')+'Z"/>').join('');
+      const fases = pontos.map((n,j) => {
+        const i = inicio+j, f = FASES[i], aberto = liberada(i);
+        const legenda = aberto ? f.paradas + ' paradas' : 'Requer fase ' + i;
+        return `<button class="etapa" type="button" data-i="${i}" ${aberto ? '' : 'disabled'}
+          ${i === proxima ? 'aria-current="step"' : ''} aria-label="Fase ${i+1} · ${f.regiaoNome} · ${f.rivalNome} · ${legenda} · ${n} selos">
+          <b>${String(i+1).padStart(2,'0')}</b><span>${f.regiaoNome}</span>
+          <small>${f.rivalNome}</small>${selos(n)}<small>${legenda}</small></button>`;
+      }).join('');
+      return `<section class="territorio" style="--tom:${coresMundo[k]}" data-mundo="${k}">
+        <h3>${String(k+1).padStart(2,'0')} / ${mu.nome}<small>${titulo} · ${total}/9</small></h3>
+        <div class="caminho">
+          <svg viewBox="0 0 300 130" preserveAspectRatio="none" aria-hidden="true">
+            <g opacity=".21" stroke-width=".55">${trilhas}</g>
+            <path d="M50 25 C95 25 101 62 150 62 S209 25 250 25" stroke-dasharray="3 4"/>
+          </svg>${fases}
+        </div></section>`;
+    }).join('');
+    const resumo = `<div class="jornada"><strong>${patente(tot)}</strong>
+      <span>${completos}/18 fases · ${tot}/54 selos · ${trofeus} perfeitas</span>
+      <button type="button" class="atalho-modos" data-outros>Diário e treinos ↓</button><div class="marcos">${D.MUNDOS.map((m,k) => `<button type="button" data-ir="${k}" aria-label="Mundo ${k+1} · ${m.nome}" style="--tom:${coresMundo[k]}" ${liberada(k*3) ? 'class="aberto"' : ''}>${k+1}</button>`).join('')}</div></div>`;
+    $('grade').innerHTML = resumo + mapa + '<h3 class="mundo" id="outros">Outros modos</h3>' + h;
+    $('fases').hidden = false; hud();
+    const alvo = $('grade').querySelector('[aria-current="step"]') || $('grade').querySelector('.etapa');
+    alvo.focus({preventScroll:true});
+    const painel = $('fases').querySelector('.folha__in');
+    painel.scrollTop = 0;
+    if (alvo.getBoundingClientRect().bottom > painel.getBoundingClientRect().bottom)
+      alvo.closest('.territorio').scrollIntoView({block:'center'});
   }
 
   // ---------- mapa ----------
@@ -780,6 +814,17 @@
     const b = e.target.closest('button');
     if (!b || b.disabled) return;
     tocar('controle');
+    if ('outros' in b.dataset) {
+      $('grade').querySelector('[data-dia]').focus();
+      $('outros').scrollIntoView({block:'start', behavior:parado ? 'instant' : 'smooth'});
+      return;
+    }
+    if ('ir' in b.dataset) {
+      const mundo = $('grade').querySelector('[data-mundo="' + b.dataset.ir + '"]');
+      mundo.scrollIntoView({block:'center', behavior:parado ? 'instant' : 'smooth'});
+      mundo.querySelector('button:enabled')?.focus({preventScroll:true});
+      return;
+    }
     carregar(b.dataset.treino ? P1.criarTreino(D, b.dataset.treino)
       : 'dia' in b.dataset ? D.diario(hoje()) : FASES[+b.dataset.i]);
     $('abrirFases').focus({ preventScroll: true });

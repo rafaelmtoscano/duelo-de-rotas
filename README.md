@@ -27,6 +27,13 @@ Acesse [localhost:8766](http://localhost:8766). A página inicial fica em `index
 
 Os tempos da campanha são **simulações**: partem da distância geográfica multiplicada por 1,25, com velocidade-base de 70 km/h e modificadores fictícios para o terreno. O ótimo é calculado para as regras e custos da fase, não para o trânsito real.
 
+## Revanche e jornada
+
+- Arraste uma parada numerada sobre outra para movê-la. Também é possível selecionar duas posições no mapa ou na lista. Ative **Inverter** antes de escolher as extremidades para inverter um trecho. **Desfazer** recupera a ordem anterior.
+- O tempo anterior e o menor tempo válido ficam salvos neste navegador para cada fase, treino ou data. Uma chegada atrasada conta como tentativa, sem substituir o recorde.
+- Na chegada, abra a parada destacada. O motor fixa as escolhas anteriores e compara o menor tempo total viável antes e depois da decisão. Uma urgência perdida tem prioridade. O replay permite simular outras cidades.
+- Em **Fases**, use os números de 1 a 6 para navegar entre mundos. Cada território mostra o adversário, os selos e a etapa disponível. Um mundo perfeito vale nove selos.
+
 ## Criador de rotas
 
 Escolha cidades do catálogo ou marque locais no mapa, organize as paradas, escolha se deseja retornar à origem e peça uma ordem otimizada. O roteiro pode ser salvo no navegador, exportado e importado em JSON, baixado em TXT ou gerado como imagem PNG com textos. Também é possível levar uma rota da campanha para o criador.

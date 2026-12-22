@@ -18,6 +18,7 @@
   movimento.addEventListener('change', () => {
     parado = movimento.matches;
     if (parado && modo === 'corrida') terminar();
+    if (parado && automatico) reproduzir(false);
   });
   function realcar(elemento) {
     if (parado || ARTE || !elemento.animate) return;
@@ -27,7 +28,12 @@
   const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const hoje = () => iso(new Date()), ontem = () => iso(new Date(Date.now() - 864e5));
   // o custo de uma rota é tempo de viagem: "31 h 20", "45 min"
-  const tm = c => { const m = Math.round(D.horas(c) * 60), h = Math.floor(m / 60), r = m % 60; return h ? h + ' h' + (r ? ' ' + String(r).padStart(2, '0') : '') : r + ' min'; };
+  const minutos = c => Math.round(D.horas(c) * 60);
+  const formatarMinutos = m => {
+    const h = Math.floor(m / 60), r = m % 60;
+    return h ? h + ' h' + (r ? ' ' + String(r).padStart(2, '0') : '') : r + ' min';
+  };
+  const tm = c => formatarMinutos(minutos(c));
 
   let save = { tempos: {}, e: {}, som: false, dia: { ult: '', seq: 0 } };
   try { save = Object.assign(save, JSON.parse(localStorage.getItem(chaveSave))); } catch (e) { /* sem armazenamento: joga sem guardar */ }
@@ -48,7 +54,10 @@
   function limparEdicao() {
     origem = 0; arraste = null; inverter = false; hover = 0;
   }
+  let exemploAte = 0, visto = false;
   function carregar(f) {
+    if (!visto && !ARTE) exemploAte = performance.now() + 3300;
+    visto = true;
     limparEdicao(); edicoes = [];
     F = f;
     resultadoPorTempo = false;
@@ -61,6 +70,7 @@
   function rodado(t = rota) { let s = 0; t.forEach((c, i) => { s += F.D[i ? t[i - 1] : 0][c]; }); return t.length === F.paradas ? s + F.D[t.at(-1)][0] : s; }
   function parar(i) {
     if (modo !== 'plano' || !i || rota.includes(i)) return;
+    exemploAte = 0;
     limparEdicao(); edicoes.push(rota.slice());
     gesto = { tipo: 'entrada', inicio: performance.now(), cidade: i };
     tocar('parada');
@@ -82,24 +92,113 @@
       const melhor = D.otimizar(F.D, { prefixo: rota, urgente: F.urgente });
       dicaAlvo = melhor.rota[rota.length];
       aviso = `${F.pts[dicaAlvo][0]} · ${tm(melhor.custo)} no total · até 2 selos.`;
-    } catch (e) { aviso = 'Urgência fora do limite. Desfaça uma parada.'; }
+    } catch (e) { aviso = 'Desfaça uma parada para entregar a tempo.'; }
     tocar('controle');
     hud(); realcar($('dica'));
   }
 
-  function terminar(interacao = false) {
+  const duracaoTrecho = 1850;
+  let trechoAtivo = 0, automatico = false, inicioTrecho = 0, pausa = duracaoTrecho;
+  function reproduzir(ativo) {
+    if (!ativo && automatico) pausa = Math.min(duracaoTrecho, performance.now() - inicioTrecho);
+    automatico = ativo;
+    $('animar').textContent = ativo ? 'Ⅱ' : '▶';
+    $('animar').setAttribute('aria-label', ativo ? 'Pausar comparação' : 'Reproduzir comparação');
+    agendar();
+  }
+  function selecionarTrecho(indice) {
+    trechoAtivo = indice;
+    inicioTrecho = performance.now();
+    pausa = duracaoTrecho;
+    const t = res.trechos[indice];
+    $('trecho').value = indice + 1;
+    [...$('barras').children].forEach((b,i) => b.classList.toggle('atual', i === indice));
+    const ganho = minutos(t.outro) - minutos(t.eu);
+    const saldo = !ganho ? 'Mesmo tempo'
+      : (ganho > 0 ? 'Ganhou ' : 'Perdeu ') + formatarMinutos(Math.abs(ganho));
+    $('etapaTempo').textContent = indice === rota.length ? 'Volta à base' : 'Trecho ' + (indice+1) + '/' + res.trechos.length;
+    $('saldoTempo').textContent = saldo;
+    const linha = (quem, caminho, custo) => `<div><b>${quem}</b><span>${caminho.map(i=>F.pts[i][0]).join(' → ')}</span><strong>${tm(custo)}</strong></div>`;
+    $('caminhos').innerHTML = linha('Você', t.jogador, t.eu) + linha(F.rivalNome, t.rival, t.outro);
+    const descricao = [...$('caminhos').children].map(el => [...el.children].map(c=>c.textContent).join(' '));
+    $('trecho').setAttribute('aria-valuetext', [$('etapaTempo').textContent, saldo, ...descricao].join('. '));
+    realcar($('caminhos')); agendar();
+  }
+  function iniciarComparacao() {
+    res.trechos = P1.compararTrechos(F.D,rota,F.rivalRota);
+    const max = Math.max(1,...res.trechos.map(t=>Math.abs(t.ganho)));
+    $('trecho').max = res.trechos.length;
+    $('regua').style.setProperty('--passo', 100 / res.trechos.length + '%');
+    $('barras').innerHTML = res.trechos.map(t =>
+      `<i class="${t.ganho < 0 ? 'perda' : ''}" style="--nivel:${Math.max(2,Math.round(16*Math.abs(t.ganho)/max))}px"></i>`).join('');
+    $('extras').hidden = true;
+    $('maisResultado').textContent = 'Mais opções';
+    $('maisResultado').setAttribute('aria-expanded','false');
+    $('comparador').hidden = false;
+    $('resAcoes').hidden = false;
+    reproduzir(!parado && !ARTE);
+    selecionarTrecho(0);
+  }
+  $('animar').onclick = () => {
+    if (!automatico) {
+      if (pausa < duracaoTrecho) inicioTrecho = performance.now() - pausa;
+      else selecionarTrecho(trechoAtivo === res.trechos.length-1 ? 0 : trechoAtivo);
+    }
+    reproduzir(!automatico); tocar('controle');
+  };
+  $('trecho').oninput = e => { reproduzir(false); selecionarTrecho(+e.target.value-1); };
+  $('trecho').onpointerdown = () => reproduzir(false);
+  $('regua').onclick = e => {
+    if (e.target === $('trecho')) return;
+    const r = $('regua').getBoundingClientRect();
+    reproduzir(false);
+    selecionarTrecho(clamp(Math.floor((e.clientX-r.left)/r.width*res.trechos.length),0,res.trechos.length-1));
+  };
+  $('maisResultado').onclick = () => {
+    const abrir = $('extras').hidden;
+    reproduzir(false);
+    $('extras').hidden = !abrir;
+    $('comparador').hidden = $('resAcoes').hidden = abrir;
+    $('maisResultado').textContent = abrir ? 'Voltar à comparação' : 'Mais opções';
+    $('maisResultado').setAttribute('aria-expanded', String(abrir));
+    if (!abrir) {
+      resultadoPorTempo = false;
+      $('modoResultado').textContent = 'Tempo acumulado';
+    }
+    const destino = abrir ? $('extras') : $('comparador');
+    destino.parentElement.scrollTop = 0;
+    realcar(destino); agendar();
+  };
+  function sair(painel, fim) {
+    if (parado || !painel.animate) return fim();
+    if (painel.dataset.saindo) return;
+    painel.dataset.saindo = '1';
+    painel.animate([{opacity:1},{opacity:0,translate:'0 12px'}],{duration:150,easing:'ease-in'})
+      .finished.then(() => { delete painel.dataset.saindo; fim(); });
+  }
+  $('fecharResultado').onclick = () => {
+    reproduzir(false);
+    sair($('resultado'), () => {
+      $('resultado').hidden = true; hud(); $('reabrir').focus();
+    });
+  };
+  $('reabrir').onclick = () => {
+    $('resultado').hidden = false; hud(); $('resT').focus({preventScroll:true});
+  };
+
+  function terminar(interacao = false, demonstracao = false) {
     const seu = rodado(), urg = F.urgente, ok = D.valida(rota, urg), r = F.rivalNome;
     const antes = selosTotal();
     const st = Math.min(D.estrelas(seu, F, rota), usouDica ? 2 : 3);
     const naMelhor = D.noPrazo(seu, F, rota) && seu <= F.melhorKm + 1e-6;
     res = { seu, st, chave: P1.decisaoChave(D,F,rota) }; modo = 'fim'; fimEm = performance.now();
-    const anterior = save.tempos[F.id];
+    const anterior = demonstracao ? null : save.tempos[F.id];
     const tempos = P1.registrarTempo(anterior, seu, st > 0);
-    if (!ARTE) {
+    if (!ARTE && !demonstracao) {
       save.tempos[F.id] = tempos;
       if (F.treino) gravar();
     }
-    if (!ARTE && !F.treino) {
+    if (!ARTE && !demonstracao && !F.treino) {
       if (st > (save.e[F.id] || 0)) save.e[F.id] = st;
       if (F.data && st >= 1 && save.dia.ult !== F.data) {
         save.dia = { ult: F.data, seq: save.dia.ult === ontem() ? save.dia.seq + 1 : 1 };
@@ -107,30 +206,32 @@
       gravar();
     }
 
-    const { estado, margem } = P1.resultado(seu, F.rivalKm, F.tanque, ok);
+    const { estado } = P1.resultado(seu, F.rivalKm, F.tanque, ok);
     const titulos = {
-      vitoria: 'Você venceu', derrota: `${r} venceu`, empate: 'Você empatou',
-      urgencia: 'Urgência atrasada', prazo: 'Prazo excedido',
+      vitoria: 'Você venceu', derrota: `${r} venceu`, empate: 'Empate',
+      urgencia: 'Entrega atrasada', prazo: 'Prazo excedido',
     };
     $('resultado').dataset.estado = estado;
     resultadoPorTempo = false;
-    $('modoResultado').textContent = 'Ver por tempo';
+    $('modoResultado').textContent = 'Tempo acumulado';
     $('legendaRivalNome').textContent = r;
+    $('totais').innerHTML = `<span>Você <b>${tm(seu)}</b></span><span>${r} <b>${tm(F.rivalKm)}</b></span>`;
     $('selos').innerHTML = [1, 2, 3].map(n => `<i class="${n <= st ? 'on' : ''}"></i>`).join('');
     $('selos').setAttribute('aria-label', `${st} de 3 selos`);
     $('resT').textContent = titulos[estado];
     $('resMargem').hidden = estado === 'empate' || estado === 'urgencia';
-    $('resValor').textContent = estado === 'prazo' ? tm(seu - F.tanque) : tm(margem);
+    const diferenca = Math.abs(minutos(seu) - minutos(estado === 'prazo' ? F.tanque : F.rivalKm));
+    $('resValor').textContent = diferenca ? formatarMinutos(diferenca) : '< 1 min';
     $('resUnidade').textContent = estado === 'prazo' ? 'acima do prazo' : estado === 'vitoria' ? 'de vantagem' : 'de diferença';
     const notas = [];
     const comparar = (base, alvo) => {
-      const ganho = Math.round(D.horas(base)*60) - Math.round(D.horas(seu)*60);
-      return !ganho ? 'Mesmo tempo ' + alvo : (ganho > 0 ? '−' : '+') + tm(Math.abs(ganho)*D.VEL/60) + ' ' + alvo;
+      const ganho = minutos(base) - minutos(seu);
+      return !ganho ? 'Mesmo tempo ' + alvo : (ganho > 0 ? '−' : '+') + formatarMinutos(Math.abs(ganho)) + ' ' + alvo;
     };
     if (anterior) {
       if (st && anterior.melhor != null && seu < anterior.melhor - 1e-6) notas.push('Novo recorde');
-      notas.push(comparar(anterior.ultimo, 'vs. última'));
-      if (anterior.melhor != null && anterior.ultimo !== anterior.melhor) notas.push(comparar(anterior.melhor, 'vs. recorde'));
+      notas.push(comparar(anterior.ultimo, 'em relação à última'));
+      if (anterior.melhor != null && anterior.ultimo !== anterior.melhor) notas.push(comparar(anterior.melhor, 'em relação ao recorde'));
     }
     if (estado === 'urgencia') notas.push(`${F.pts[urg.i][0]} até a ${urg.ate}ª parada`);
     if (estado === 'prazo') notas.push(`Limite: ${tm(F.tanque)}`);
@@ -144,20 +245,23 @@
     $('resP').textContent = notas.join(' · ');
     $('resP').hidden = !notas.length;
     const linha = (a, b) => `<div><dt>${a}</dt><dd>${tm(b)}</dd></div>`;
-    $('placar').innerHTML = linha('Você', seu) + linha(r, F.rivalKm) + (tempos.melhor == null ? '' : linha('Recorde pessoal', tempos.melhor)) + linha('Melhor rota', F.melhorKm);
+    $('placar').innerHTML = linha('Você', seu) + linha(r, F.rivalKm) + (demonstracao || tempos.melhor == null ? '' : linha('Recorde pessoal', tempos.melhor)) + linha('Melhor rota', F.melhorKm);
     const i = FASES.indexOf(F), prox = i >= 0 && i < FASES.length - 1 && st >= 1;
-    $('resAcoes').innerHTML = '<button class="btn btn--primary" data-a="replay" type="button">Rever duelo</button>' +
-      (prox ? `<button class="btn btn--secondary" data-a="prox" type="button">Fase ${i + 2}</button>` :
-        '<button class="btn btn--secondary" data-a="de-novo" type="button">Revanche</button>');
+    $('resAcoes').innerHTML =
+      (prox ? `<button class="btn btn--primary" data-a="prox" type="button">Próxima fase</button>` :
+        '<button class="btn btn--primary" data-a="de-novo" type="button">Jogar de novo</button>') +
+      '<button class="btn btn--secondary" data-a="replay" type="button">Como o rival jogou</button>';
     const chave = res.chave;
-    $('resMais').innerHTML = (chave ? `<button data-a="chave" type="button">${chave.k+1}ª parada · ${chave.depois ? '+' + tm(chave.perda) : 'urgência'}</button>` : '') +
+    $('resMais').innerHTML = (chave ? `<button data-a="chave" type="button">Rever a ${chave.k+1}ª parada · ${chave.depois ? '+' + tm(chave.perda) : 'urgência'}</button>` : '') +
       (F.treino ? '<button data-a="campanha" type="button">Jogar campanha</button>' : '') +
       (prox ? '<button data-a="de-novo" type="button">Revanche</button>' : '') +
       (naMelhor ? '' : '<button data-a="editar" type="button">Ajustar rota</button><button data-a="analise" type="button">Analisar</button>') +
       (F.data ? '<button data-a="copiar" type="button">Copiar resultado</button>' : '') +
-      '<button data-a="exportar" type="button">Levar ao criador</button>';
+      '<button data-a="exportar" type="button">Abrir no criador</button>';
+    iniciarComparacao();
     if (interacao) tocar('chegada');
     $('resultado').hidden = false; hud();
+    $('resultado').querySelector('.folha__in').scrollTop = 0;
     if (!ARTE) $('resT').focus({ preventScroll: true });
   }
   // O replay explica dados que o algoritmo realmente comparou. O jogador controla o ritmo.
@@ -287,10 +391,11 @@
     const tarde = volta > F.tanque + 1e-6, urgTarde = !D.valida(rota, urg);
     agendar();
     document.body.dataset.modo = modo;
+    $('reabrir').hidden = modo !== 'fim' || !$('resultado').hidden || !$('fases').hidden;
+    if (modo !== 'fim') automatico = false;
     $('faseTxt').innerHTML = `${F.data ? 'Desafio diário' : F.titulo}<span class="so-largo"> / ${F.regiaoNome}</span>`;
     const meta = save.tempos[F.id]?.melhor;
-    $('infoFase').textContent = (F.treino ? 'Treino livre' : `${F.rivalNome} · ${F.mundoNome}`) +
-      (plano && meta != null ? ' · Recorde ' + tm(meta) : '');
+    $('infoFase').textContent = plano && meta != null ? 'Recorde ' + tm(meta) : '';
     $('terrenoLegenda').hidden = !F.zonas.length || modo === 'fim';
     $('terrenoLegenda').textContent = F.zonas.map(z => z.nome + ' ×' + String(z.f).replace('.', ',')).join(' · ');
     $('dueloAoVivo').hidden = modo !== 'corrida';
@@ -312,15 +417,15 @@
     $('tanqueFill').style.transform = `scaleX(${clamp(1 - kmr / F.tanque, 0, 1)})`;
     document.querySelector('.tanque').classList.toggle('seco', tarde || urgTarde);
     $('dica').textContent = modo === 'analise' ? an.txt : !plano ? '' : aviso
-      || (urgTarde ? 'Urgência atrasada.'
-        : tarde ? 'Volta acima do prazo.'
+      || (urgTarde ? 'Entrega atrasada.'
+        : tarde ? 'A volta passa do prazo.'
         : fechou ? `${tm(Math.max(0, F.tanque - kmr))} de folga.`
-        : !rota.length ? F.treino === 'serra' ? 'Escolha Pelotas para ver o custo da serra.'
-          : 'Escolha as paradas. Volte à base.' : '');
+        : !rota.length ? F.treino === 'serra' ? 'Toque em Pelotas para cruzar a serra.'
+          : 'Toque nas cidades para ligar os pontos.' : '');
     if (plano && (origem || inverter)) $('dica').textContent = inverter
       ? (origem ? 'Escolha o fim do trecho.' : 'Escolha o início do trecho.')
       : 'Escolha a nova posição ou toque de novo para cancelar.';
-    else if (plano && rota.length >= 2 && !$('dica').textContent) $('dica').textContent = 'Arraste um número ou toque em dois para mover.';
+    else if (plano && rota.length === 2 && !$('dica').textContent) $('dica').textContent = 'Arraste os números para mudar a ordem.';
     $('regraUrgente').hidden = !plano || !urg || rota.includes(urg.i) || urgTarde;
     if (!$('regraUrgente').hidden) $('regraUrgente').textContent = `Urgente · ${F.pts[urg.i][0]} até a ${urg.ate}ª`;
     $('chips').innerHTML = plano ? F.pts.map((p, i) => i && !rota.includes(i)
@@ -331,6 +436,8 @@
     $('pedir').textContent = fechou ? 'Analisar' : 'Dica';
     $('pedir').setAttribute('aria-label', $('pedir').textContent);
     $('largada').disabled = !fechou;
+    $('largada').hidden = !fechou;
+    $('desfazer').hidden = !rota.length;
     $('pedir').classList.toggle('analisar-rota', fechada());
     document.querySelector('.acoes').hidden = !plano;
     const modal = !$('resultado').hidden || !$('fases').hidden;
@@ -341,6 +448,12 @@
     for (const b of [$('som2'), $('somTopo')]) b.setAttribute('aria-pressed', String(save.som));
     $('som2').textContent = save.som ? 'Som ligado' : 'Som desligado';
     $('somTopo').title = save.som ? 'Som ligado' : 'Som desligado';
+  }
+  function exibirMundo(k) {
+    for (const el of $('grade').querySelectorAll('[data-mundo]'))
+      el.classList.toggle('visivel', +el.dataset.mundo === k);
+    for (const el of $('grade').querySelectorAll('[data-ir]'))
+      el.setAttribute('aria-pressed', String(+el.dataset.ir === k));
   }
   function abrirFases() {
     limparEdicao();
@@ -380,10 +493,11 @@
     }).join('');
     const resumo = `<div class="jornada"><strong>${patente(tot)}</strong>
       <span>${completos}/18 fases · ${tot}/54 selos · ${trofeus} ${trofeus === 1 ? 'perfeita' : 'perfeitas'}</span>
-      <button type="button" class="atalho-modos" data-outros>Diário e treinos ↓</button><div class="marcos">${D.MUNDOS.map((m,k) => `<button type="button" data-ir="${k}" aria-label="Mundo ${k+1} · ${m.nome}" style="--tom:${coresMundo[k]}" ${liberada(k*3) ? 'class="aberto"' : ''}>${k+1}</button>`).join('')}</div></div>`;
-    $('grade').innerHTML = resumo + mapa + '<h3 class="mundo" id="outros">Outros modos</h3>' + h;
+      <div class="marcos">${D.MUNDOS.map((m,k) => `<button type="button" data-ir="${k}" aria-label="Mundo ${k+1} · ${m.nome}" style="--tom:${coresMundo[k]}" ${liberada(k*3) ? 'class="aberto"' : ''}>${k+1}</button>`).join('')}</div></div>`;
+    $('grade').innerHTML = resumo + mapa + h;
+    exibirMundo(proxima < 0 ? 5 : Math.floor(proxima / 3));
     $('fases').hidden = false; hud();
-    const alvo = $('grade').querySelector('[aria-current="step"]') || $('grade').querySelector('.etapa');
+    const alvo = $('grade').querySelector('[aria-current="step"]') || $('grade').querySelector('.visivel .etapa');
     alvo.focus({preventScroll:true});
     const painel = $('fases').querySelector('.folha__in');
     painel.scrollTop = 0;
@@ -398,7 +512,7 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const limpa = document.body.classList.contains('arte-limpa'), estreita = W <= 760;
     // o mapa ocupa o que sobra entre a barra do prazo e os controles de baixo, medidos na tela
-    const top = limpa ? 70 : document.querySelector('.tanque').getBoundingClientRect().bottom + 26, chave = F.id + modo + W + 'x' + H, medido = H - document.querySelector('.base').getBoundingClientRect().top + 26;
+    const top = modo === 'fim' ? (estreita ? 64 : 94) : limpa ? 70 : document.querySelector('.tanque').getBoundingClientRect().bottom + 26, chave = F.id + modo + W + 'x' + H, medido = H - document.querySelector('.base').getBoundingClientRect().top + 26;
     if (chave !== botChave) { botChave = chave; botMax = 0; } botMax = Math.max(botMax, medido); const bot = limpa ? 70 : botMax;
     const la = F.pts.map(p => p[1]), lo = F.pts.map(p => p[2]), la0 = Math.min(...la), la1 = Math.max(...la), lo0 = Math.min(...lo), lo1 = Math.max(...lo);
     const latC = (la0 + la1) / 2, lonC = (lo0 + lo1) / 2, cs = Math.cos(latC * Math.PI / 180);
@@ -406,7 +520,7 @@
     const cartao = resultado ? $('resultado').querySelector('.folha__in').getBoundingClientRect() : null;
     const painel = estreita ? 0 : resultado ? W - cartao.left + 20
       : modo === 'replay' ? $('replayPainel').offsetWidth + 40 : 0;
-    const baixo = resultado ? estreita ? H - cartao.top + 18 : 75
+    const baixo = resultado ? estreita ? H - cartao.top + 30 : 75
       : modo === 'replay' ? estreita ? H - $('replayPainel').getBoundingClientRect().top + 16 : 54 : bot;
     const margem = estreita ? 38 : resultado ? 90 : 128;
     const largura = Math.max(W - painel - 2 * margem, 72);
@@ -543,6 +657,18 @@
         const p = clamp((now - gesto.inicio) / 130, 0, 1);
         estrada([gesto.de, gesto.cidade], ACC, 5, F.D[gesto.de][gesto.cidade] * (1 - p), .75);
       }
+      if (!parado && !rota.length && !hover && now < exemploAte && $('fases').hidden) {
+        const duracao = 3300 - (exemploAte-now);
+        const p = (duracao%1650)/1650;
+        const demo = F.treino === 'serra' ? F.pts.findIndex(c=>c[0]==='Pelotas') : 1;
+        const [x,y] = P(demo);
+        ctx.save(); ctx.globalAlpha = Math.min(1,(1-p)*4);
+        ctx.strokeStyle = ACC; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(x,y,10+22*Math.max(0,1-p*3),0,7); ctx.stroke();
+        ctx.setLineDash([3,6]); const [a,b] = P(0), f = clamp((p-.26)*2,0,1);
+        ctx.beginPath(); ctx.moveTo(a,b); ctx.lineTo(a+(x-a)*f,b+(y-b)*f); ctx.stroke();
+        ctx.restore();
+      }
       if (hover && !rota.includes(hover)) {
         const a = P(rota.at(-1) || 0), b = P(hover);
         ctx.save(); ctx.strokeStyle = INK; ctx.globalAlpha = .78;
@@ -562,13 +688,26 @@
       if ($('corridaRival').textContent !== ele) $('corridaRival').textContent = ele;
       if (!ARTE && t > 6500 + 600) terminar();
     } else if (modo === 'fim') {
-      const p = parado || ARTE ? 1 : clamp((now-fimEm)/420,0,1);
-      estrada(rival, cores.rival, 5, F.rivalKm*p, .95);
-      estrada(meu, ACC, 6, seu*p, 1);
-      if (res.chave) {
-        const [x,y] = P(rota[res.chave.k]);
-        ctx.save(); ctx.strokeStyle = '#ffad92'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(x,y,17+12*(1-p),0,Math.PI*2); ctx.stroke(); ctx.restore();
+      const comparar = !$('resultado').hidden && !$('comparador').hidden;
+      if (comparar && automatico && now-inicioTrecho >= duracaoTrecho) {
+        if (trechoAtivo+1 === res.trechos.length) reproduzir(false);
+        else selecionarTrecho(trechoAtivo+1);
+      }
+      estrada(rival, cores.rival, 5, null, comparar ? .32 : .95);
+      estrada(meu, ACC, 6, null, comparar ? .36 : 1);
+      if (comparar) {
+        const t = res.trechos[trechoAtivo];
+        const p = parado ? 1 : clamp((automatico ? now-inicioTrecho : pausa)/1100,0,1);
+        const tempo = Math.max(t.eu,t.outro)*p;
+        estrada(t.rival,cores.rival,5,tempo,1);
+        estrada(t.jogador,ACC,6,tempo,1);
+        q = [];
+        if (tempo < t.outro) q.push([ponto(t.rival,tempo),cores.rival]);
+        if (tempo < t.eu) q.push([ponto(t.jogador,tempo),ACC]);
+        for (const [c,cor] of [[t.rival,cores.rival],[t.jogador,ACC]]) {
+          ctx.save(); ctx.strokeStyle = cor; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(...P(c[1]),cor === ACC ? 18 : 23,0,Math.PI*2); ctx.stroke(); ctx.restore();
+        }
       }
     }
     else if (modo === 'replay') {
@@ -602,7 +741,7 @@
     }
     // tempo de cada trecho da sua rota
     const pils = [], pilula = (txt, x, y) => { fonte(400, 12, 'm'); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const w = ctx.measureText(txt).width + 12; pils.push([x - w / 2, y - 10, x + w / 2, y + 10]); ctx.fillStyle = BG; caixa(x - w / 2, y - 10, w, 20, 10); ctx.fill(); ctx.fillStyle = ACC; ctx.fillText(txt, x, y + 1); };
-    if ((modo === 'plano' || modo === 'fim' || modo === 'analise') && rota.length) for (let i = 1; i < meu.length; i++) {
+    if ((modo === 'plano' || modo === 'analise') && rota.length) for (let i = 1; i < meu.length; i++) {
       if (W < 760 && (modo !== 'plano' || i < meu.length - 1)) continue; // no celular, só o trecho recém-traçado
       const a = P(meu[i - 1]), b = P(meu[i]); if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 150) continue;
       pilula(tm(F.D[meu[i - 1]][meu[i]]), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
@@ -678,7 +817,7 @@
     if (arraste?.movendo) {
       ctx.save(); ctx.setLineDash([3,5]); ctx.strokeStyle = ACC; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(...P(origem)); ctx.lineTo(arraste.x, arraste.y); ctx.stroke(); ctx.restore();
-      pilula(D.valida(prevista, F.urgente) ? tm(seu) : 'Urgência atrasada', clamp(arraste.x,90,W-90), arraste.y-36);
+      pilula(D.valida(prevista, F.urgente) ? tm(seu) : 'Entrega atrasada', clamp(arraste.x,90,W-90), arraste.y-36);
     }
     if (q) q.forEach(([p, cor]) => {
       const offset = (cor === ACC ? -1 : 1) * 5.5 * p.sentido;
@@ -701,9 +840,9 @@
     pendente = false;
     desenhar(now);
     const animando = !parado && (modo === 'analise' ||
-      (modo === 'plano' && (hover || (gesto && now - gesto.inicio < 310))) ||
+      (modo === 'plano' && (now < exemploAte || hover || (gesto && now - gesto.inicio < 310))) ||
       (modo === 'fim' && now - fimEm < 460));
-    if (animando || modo === 'corrida' || (modo === 'replay' && replayAuto)) agendar();
+    if ((modo === 'fim' && automatico) || animando || modo === 'corrida' || (modo === 'replay' && replayAuto)) agendar();
   }
 
   // ---------- entrada ----------
@@ -718,7 +857,7 @@
       rota = P1.reordenar(rota, origem, i, inverter);
       const delta = rodado() - antes;
       limparEdicao(); gesto = null; dicaAlvo = 0;
-      aviso = !D.valida(rota,F.urgente) ? 'Urgência atrasada.' : rodado() > F.tanque ? 'Prazo excedido.' :
+      aviso = !D.valida(rota,F.urgente) ? 'Entrega atrasada.' : rodado() > F.tanque ? 'Prazo excedido.' :
         Math.abs(delta) < 1e-6 ? 'Mesmo tempo.' : (delta < 0 ? '−' : '+') + tm(Math.abs(delta)) + ' na viagem';
       realcar($('rodado'));
     }
@@ -797,7 +936,7 @@
       tocar('desfazer');
     }
     hud();
-    if (!rota.length) $('chips').querySelector('button')?.focus({ preventScroll: true });
+    if (!rota.length) $('pedir').focus({ preventScroll: true });
   };
   $('verResultado').onclick = () => { if (modo === 'corrida') terminar(true); };
   $('pedir').onclick = pedirDica;
@@ -809,32 +948,38 @@
   };
   document.addEventListener('visibilitychange', () => { if (document.hidden) sons.parar(); });
   $('abrirFases').onclick = abrirFases;
-  $('fecharFases').onclick = () => { $('fases').hidden = true; hud(); $('abrirFases').focus(); };
+  $('fecharFases').onclick = () => sair($('fases'), () => { $('fases').hidden = true; hud(); $('abrirFases').focus(); });
   $('grade').addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b || b.disabled) return;
     tocar('controle');
-    if ('outros' in b.dataset) {
-      $('grade').querySelector('[data-dia]').focus();
-      $('outros').scrollIntoView({block:'start', behavior:parado ? 'instant' : 'smooth'});
-      return;
-    }
     if ('ir' in b.dataset) {
-      const mundo = $('grade').querySelector('[data-mundo="' + b.dataset.ir + '"]');
-      mundo.scrollIntoView({block:'center', behavior:parado ? 'instant' : 'smooth'});
-      mundo.querySelector('button:enabled')?.focus({preventScroll:true});
+      exibirMundo(+b.dataset.ir);
+      const mundo = $('grade').querySelector('.visivel');
+      realcar(mundo);
+      mundo.scrollIntoView({block:'nearest', behavior:parado ? 'instant' : 'smooth'});
       return;
     }
-    carregar(b.dataset.treino ? P1.criarTreino(D, b.dataset.treino)
-      : 'dia' in b.dataset ? D.diario(hoje()) : FASES[+b.dataset.i]);
-    $('abrirFases').focus({ preventScroll: true });
+    sair($('fases'), () => {
+      carregar(b.dataset.treino ? P1.criarTreino(D, b.dataset.treino)
+        : 'dia' in b.dataset ? D.diario(hoje()) : FASES[+b.dataset.i]);
+      $('abrirFases').focus({ preventScroll: true });
+    });
   });
   const acaoRes = e => {
     const b = e.target.closest('button'), a = b && b.dataset.a; if (!a) return;
     tocar('controle');
-    if (a === 'chave') { replay(true); return; }
+    if (['prox','de-novo','replay','chave'].includes(a)) {
+      reproduzir(false);
+      sair($('resultado'), () => {
+        if (a === 'replay' || a === 'chave') return replay(a === 'chave');
+        carregar(a === 'prox' ? FASES[FASES.indexOf(F)+1] : F);
+        $('abrirFases').focus({preventScroll:true});
+      });
+      return;
+    }
     if (a === 'campanha') { location.href = 'jogar.html'; return; }
-    if (a === 'exportar') { try { sessionStorage.setItem('duelo.transferencia', JSON.stringify({ versao: 1, titulo: F.titulo + ' · ' + F.regiaoNome, pontos: [F.pts[0], ...rota.map(i => F.pts[i])], retorno: true, fixarDestino: false, notas: '' })); location.href = 'criar.html'; } catch (e) { b.textContent = 'Armazenamento indisponível'; } } else if (a === 'prox') carregar(FASES[FASES.indexOf(F) + 1]); else if (a === 'de-novo') carregar(F); else if (a === 'editar') { modo = 'plano'; $('resultado').hidden = true; aviso = 'Desfaça paradas para mudar a ordem.'; hud(); $('desfazer').focus({ preventScroll: true }); } else if (a === 'replay') replay(); else if (a === 'analise') analisar();
+    if (a === 'exportar') { try { sessionStorage.setItem('duelo.transferencia', JSON.stringify({ versao: 1, titulo: F.titulo + ' · ' + F.regiaoNome, pontos: [F.pts[0], ...rota.map(i => F.pts[i])], retorno: true, fixarDestino: false, notas: '' })); location.href = 'criar.html'; } catch (e) { b.textContent = 'Armazenamento indisponível'; } } else if (a === 'editar') { modo = 'plano'; $('resultado').hidden = true; aviso = 'Arraste os números para mudar a ordem.'; hud(); $('desfazer').focus({ preventScroll: true }); } else if (a === 'analise') analisar();
     else if (a === 'copiar') {
       const [, m, d] = F.data.split('-'), txt = `Duelo de Rotas, desafio de ${d}/${m} (${F.mundoNome}): ${res.st} de 3 selos, ${D.noPrazo(res.seu, F, rota) && Math.abs(res.seu - F.melhorKm) < 1e-6 ? 'na melhor rota possível' : (res.seu / F.melhorKm * 100 - 100).toFixed(1).replace('.', ',') + '% acima da melhor rota'}.${save.dia.seq > 1 ? ' Sequência de ' + save.dia.seq + ' dias.' : ''}`;
       (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => { b.textContent = 'Resultado copiado'; }, () => { b.textContent = txt; });
@@ -845,12 +990,12 @@
     resultadoPorTempo = !resultadoPorTempo;
     fimEm = performance.now();
     if (!resultadoPorTempo) realcar(cv);
-    $('modoResultado').textContent = resultadoPorTempo ? 'Ver mapa' : 'Ver por tempo';
+    $('modoResultado').textContent = resultadoPorTempo ? 'Ver mapa' : 'Tempo acumulado';
     tocar('controle');
   };
   const fecharReplay = () => {
     replayAuto = false; simulacao = null; modo = 'fim'; $('resultado').hidden = false; hud();
-    $('resultado').querySelector('[data-a="replay"]').focus({ preventScroll: true });
+    $('resT').focus({ preventScroll: true });
   };
   let alternativaAtiva;
   function simular(cidade) {
@@ -897,13 +1042,14 @@
   addEventListener('keydown', e => {
     if (e.key === 'Escape') {
       if (!$('fases').hidden) $('fecharFases').click();
+      else if (!$('resultado').hidden) $('fecharResultado').click();
       else if (modo === 'plano') { limparEdicao(); hud(); }
       else if (modo === 'replay' && !$('replaySimulacao').hidden) $('voltarDoTeste').click();
       else if (modo === 'replay') fecharReplay();
     }
     const modal = !$('fases').hidden ? $('fases') : !$('resultado').hidden ? $('resultado') : null;
     if (modal && e.key === 'Tab') {
-      const bs = [...modal.querySelectorAll('button:not(:disabled), a[href]')], first = bs[0], last = bs.at(-1);
+      const bs = [...modal.querySelectorAll('button:not(:disabled), a[href], input')].filter(el=>el.getClientRects().length), first = bs[0], last = bs.at(-1);
       if (e.shiftKey && (document.activeElement === first || !modal.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && (document.activeElement === last || !modal.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
     }
@@ -932,6 +1078,12 @@
     const dia = params.has('dia'), n = +params.get('fase'), prox = FASES.findIndex((f, i) => liberada(i) && !(save.e[f.id] >= 1));
     const treino = P1.criarTreino(D, params.get('treino'));
     carregar(treino || (dia ? D.diario(hoje()) : FASES[n && n <= FASES.length && Number.isInteger(n) && liberada(n - 1) ? n - 1 : prox < 0 ? 0 : prox]));
+    // Exemplo reproduzível nos treinos, sem registrar recorde nem alterar a campanha.
+    if (treino && params.get('resultado') === '1') {
+      rota = treino.melhorRota.slice();
+      terminar(false, true);
+      visto = false;
+    }
     for (const tipo of ['pointermove', 'pointerdown', 'pointerleave', 'keydown', 'focusin', 'focusout', 'click', 'toggle'])
       document.addEventListener(tipo, agendar, true);
     addEventListener('resize', agendar);

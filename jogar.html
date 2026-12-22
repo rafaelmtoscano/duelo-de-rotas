@@ -26,11 +26,11 @@
 </style>
 <link rel="stylesheet" href="game/game.css?v=16">
 <link rel="stylesheet" href="assets/rotas.css?v=1">
-<link rel="stylesheet" href="game/piloto.css?v=12">
+<link rel="stylesheet" href="game/piloto.css?v=13">
 <link rel="stylesheet" href="assets/interacoes.css?v=1">
 </head>
 <body class="jogo piloto">
-<canvas id="mapa" role="img" aria-label="Mapa da fase com a base e as cidades da rota. As cidades também estão na lista de paradas abaixo do mapa."></canvas>
+<canvas id="mapa" role="img" aria-label="Mapa da fase com a base e as cidades da rota. Use Tab e Enter para escolher cidades pelo teclado."></canvas>
 
 <header class="topo">
   <a class="marca" href="index.html" aria-label="Duelo de Rotas, voltar à página inicial"><canvas id="marcaPiloto" aria-hidden="true"></canvas><span class="marca__nome">Duelo de Rotas</span></a>
@@ -56,14 +56,14 @@
     <button class="btn btn--secondary" id="verResultado" type="button">Ver resultado</button>
   </div>
   <section id="replayPainel" class="replay-painel" aria-label="Decisões do algoritmo" hidden>
-    <div class="replay-cab"><span id="replayEtapa"></span><button class="chip" id="replayFechar" type="button">Fechar replay</button></div>
+    <div class="replay-cab"><span id="replayEtapa"></span><button class="chip" id="replayFechar" type="button">Voltar</button></div>
     <div class="replay-leitura">
       <h2 id="replayTitulo" tabindex="-1"></h2><p id="replayTexto" aria-live="polite"></p>
       <div id="replayComparacao" class="comparacao" hidden></div>
       <details id="replayAlternativas"><summary>Ver alternativas</summary><ul id="replayOpcoes"></ul><p id="replayDetalhe"></p></details>
       <div id="replaySimulacao" class="simulacao" hidden>
         <p id="simulacaoTexto" role="status"></p>
-        <button id="voltarDoTeste" class="chip" type="button">Voltar ao replay</button>
+        <button id="voltarDoTeste" class="chip" type="button">Voltar aos passos</button>
       </div>
     </div>
     <div class="replay-controles"><button class="chip" id="replayAnterior" type="button">Anterior</button><button class="chip" id="replayPlay" type="button" aria-pressed="false">Reproduzir</button><button class="chip chip--forte" id="replayProximo" type="button">Próximo passo</button></div>
@@ -81,35 +81,48 @@
   <div class="acoes">
     <button class="btn btn--secondary" id="desfazer" aria-label="Desfazer" type="button">Desfazer</button>
     <button class="btn btn--secondary" id="pedir" title="Dicas e análise antes da corrida limitam a tentativa a 2 selos" type="button">Pedir dica</button>
-    <button class="btn btn--primary" id="largada" type="button">Largar</button>
+    <button class="btn btn--primary" id="largada" type="button">Iniciar duelo</button>
   </div>
 </footer>
 
 <div class="folha" id="fases" role="dialog" aria-modal="true" aria-labelledby="fasesT" hidden>
   <div class="folha__in">
-    <div class="folha__topo"><h2 id="fasesT"><span class="so-largo">Mundos e fases</span><span class="so-estreito">Fases</span></h2><div class="par"><a class="btn btn--secondary btn--sm" href="criar.html">Criar rota</a><button class="btn btn--secondary btn--sm" id="som2" type="button" aria-pressed="true">Som ligado</button><button class="btn btn--secondary btn--sm" id="fecharFases" type="button">Fechar</button></div></div>
+    <div class="folha__topo"><h2 id="fasesT"><span class="so-largo">Mundos e fases</span><span class="so-estreito">Fases</span></h2><div class="par"><a class="btn btn--secondary btn--sm" href="criar.html">Criar rota</a><button class="btn btn--secondary btn--sm" id="som2" hidden type="button" aria-pressed="true">Som ligado</button><button class="btn btn--secondary btn--sm" id="fecharFases" type="button" aria-label="Fechar fases">×</button></div></div>
     <div class="grade" id="grade"></div>
   </div>
 </div>
 
+<button class="btn btn--primary" type="button" id="reabrir" hidden>Ver resultado</button>
 <div class="folha" id="resultado" role="dialog" aria-modal="true" aria-labelledby="resT" hidden>
   <div id="legendaResultado" class="resultado-legenda"><span><i class="amostra"></i>Você</span><span><i class="amostra amostra--rival"></i><span id="legendaRivalNome"></span></span></div>
   <div class="folha__in folha__in--res">
+    <button id="fecharResultado" class="fechar-res" aria-label="Fechar resultado" type="button">×</button>
     <div class="resultado-leitura">
       <div class="selos" id="selos" role="img"></div>
       <h2 id="resT" tabindex="-1"></h2>
       <p id="resMargem" hidden><strong id="resValor"></strong><span id="resUnidade"></span></p>
     </div>
-    <p id="resP"></p>
-    <dl class="placar" id="placar"></dl>
+    <div id="totais"></div>
+    <section id="comparador" aria-label="Comparação por trecho">
+      <div class="passagem"><button type="button" id="animar" aria-label="Pausar comparação"></button><span id="etapaTempo"></span><strong id="saldoTempo"></strong></div>
+      <div id="regua"><div id="barras"></div>
+        <input id="trecho" type="range" min="1" value="1" aria-label="Selecionar trecho">
+      </div>
+      <div id="caminhos"></div>
+    </section>
     <div class="res__acoes" id="resAcoes"></div>
-    <div class="res__mais" id="resMais"></div>
-    <button id="modoResultado" class="btn btn--secondary" type="button">Ver por tempo</button>
+    <section id="extras" hidden>
+      <p id="resP"></p>
+      <dl class="placar" id="placar"></dl>
+      <div class="res__mais" id="resMais"></div>
+      <button id="modoResultado" class="btn btn--secondary" type="button">Ver por tempo</button>
+    </section>
+    <button id="maisResultado" type="button" aria-expanded="false" aria-controls="extras">Mais opções</button>
   </div>
 </div>
 
 <script src="game/engine.js?v=15"></script>
-<script src="game/piloto.js?v=10"></script>
-<script src="game/app.js?v=28"></script>
+<script src="game/piloto.js?v=11"></script>
+<script src="game/app.js?v=29"></script>
 </body>
 </html>

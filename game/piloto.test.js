@@ -45,3 +45,11 @@ assert(faseLiberada(0, {}));
 assert(!faseLiberada(6, {}));
 assert(!faseLiberada(1, { 'treino-serra': 3 }));
 assert(faseLiberada(1, { '1': 1 }));
+
+const { registrarTempo } = require('./piloto.js');
+const fora = registrarTempo(null, 120, false);
+assert.equal(fora.melhor, null);
+const marca = registrarTempo(fora, 150, true);
+assert.deepEqual(registrarTempo(marca, 100, false), { ultimo: 100, melhor: 150 });
+assert.equal(registrarTempo(marca, 140, true).melhor, 140);
+assert.equal(registrarTempo(marca, 160, true).melhor, 150);

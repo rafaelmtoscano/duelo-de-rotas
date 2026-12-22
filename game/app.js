@@ -29,7 +29,7 @@
   // o custo de uma rota é tempo de viagem: "31 h 20", "45 min"
   const tm = c => { const m = Math.round(D.horas(c) * 60), h = Math.floor(m / 60), r = m % 60; return h ? h + ' h' + (r ? ' ' + String(r).padStart(2, '0') : '') : r + ' min'; };
 
-  let save = { e: {}, som: false, dia: { ult: '', seq: 0 } };
+  let save = { tempos: {}, e: {}, som: false, dia: { ult: '', seq: 0 } };
   try { save = Object.assign(save, JSON.parse(localStorage.getItem(chaveSave))); } catch (e) { /* sem armazenamento: joga sem guardar */ }
   const gravar = () => { try { localStorage.setItem(chaveSave, JSON.stringify(save)); } catch (e) { /* idem */ } };
   const FASES = D.FASES.map((_, i) => D.fase(i));
@@ -87,6 +87,12 @@
     const st = Math.min(D.estrelas(seu, F, rota), usouDica ? 2 : 3);
     const naMelhor = D.noPrazo(seu, F, rota) && seu <= F.melhorKm * 1.005;
     res = { seu, st }; modo = 'fim'; fimEm = performance.now();
+    const anterior = save.tempos[F.id];
+    const tempos = P1.registrarTempo(anterior, seu, st > 0);
+    if (!ARTE) {
+      save.tempos[F.id] = tempos;
+      if (F.treino) gravar();
+    }
     if (!ARTE && !F.treino) {
       if (st > (save.e[F.id] || 0)) save.e[F.id] = st;
       if (F.data && st >= 1 && save.dia.ult !== F.data) {
@@ -111,6 +117,15 @@
     $('resValor').textContent = estado === 'prazo' ? tm(seu - F.tanque) : tm(margem);
     $('resUnidade').textContent = estado === 'prazo' ? 'acima do prazo' : estado === 'vitoria' ? 'de vantagem' : 'de diferença';
     const notas = [];
+    const comparar = (base, alvo) => {
+      const ganho = Math.round(D.horas(base)*60) - Math.round(D.horas(seu)*60);
+      return !ganho ? 'Mesmo tempo ' + alvo : (ganho > 0 ? '−' : '+') + tm(Math.abs(ganho)*D.VEL/60) + ' ' + alvo;
+    };
+    if (anterior) {
+      if (st && anterior.melhor != null && seu < anterior.melhor - 1e-6) notas.push('Novo recorde');
+      notas.push(comparar(anterior.ultimo, 'vs. última'));
+      if (anterior.melhor != null && anterior.ultimo !== anterior.melhor) notas.push(comparar(anterior.melhor, 'vs. recorde'));
+    }
     if (estado === 'urgencia') notas.push(`${F.pts[urg.i][0]} até a ${urg.ate}ª parada`);
     if (estado === 'prazo') notas.push(`Limite: ${tm(F.tanque)}`);
     if (F.treino) {
@@ -123,13 +138,13 @@
     $('resP').textContent = notas.join(' · ');
     $('resP').hidden = !notas.length;
     const linha = (a, b) => `<div><dt>${a}</dt><dd>${tm(b)}</dd></div>`;
-    $('placar').innerHTML = linha('Você', seu) + linha(r, F.rivalKm) + linha('Melhor rota', F.melhorKm);
+    $('placar').innerHTML = linha('Você', seu) + linha(r, F.rivalKm) + (tempos.melhor == null ? '' : linha('Recorde pessoal', tempos.melhor)) + linha('Melhor rota', F.melhorKm);
     const i = FASES.indexOf(F), prox = i >= 0 && i < FASES.length - 1 && st >= 1;
     $('resAcoes').innerHTML = '<button class="btn btn--primary" data-a="replay" type="button">Rever duelo</button>' +
       (prox ? `<button class="btn btn--secondary" data-a="prox" type="button">Fase ${i + 2}</button>` :
-        '<button class="btn btn--secondary" data-a="de-novo" type="button">Tentar de novo</button>');
+        '<button class="btn btn--secondary" data-a="de-novo" type="button">Revanche</button>');
     $('resMais').innerHTML = (F.treino ? '<button data-a="campanha" type="button">Jogar campanha</button>' : '') +
-      (prox ? '<button data-a="de-novo" type="button">Tentar de novo</button>' : '') +
+      (prox ? '<button data-a="de-novo" type="button">Revanche</button>' : '') +
       (naMelhor ? '' : '<button data-a="editar" type="button">Ajustar rota</button><button data-a="analise" type="button">Analisar</button>') +
       (F.data ? '<button data-a="copiar" type="button">Copiar resultado</button>' : '') +
       '<button data-a="exportar" type="button">Levar ao criador</button>';
@@ -252,7 +267,9 @@
     agendar();
     document.body.dataset.modo = modo;
     $('faseTxt').innerHTML = `${F.data ? 'Desafio diário' : F.titulo}<span class="so-largo"> / ${F.regiaoNome}</span>`;
-    $('infoFase').textContent = F.treino ? 'Treino livre' : `${F.rivalNome} · ${F.mundoNome}`;
+    const meta = save.tempos[F.id]?.melhor;
+    $('infoFase').textContent = (F.treino ? 'Treino livre' : `${F.rivalNome} · ${F.mundoNome}`) +
+      (plano && meta != null ? ' · Recorde ' + tm(meta) : '');
     $('terrenoLegenda').hidden = !F.zonas.length || modo === 'fim';
     $('terrenoLegenda').textContent = F.zonas.map(z => z.nome + ' ×' + String(z.f).replace('.', ',')).join(' · ');
     $('dueloAoVivo').hidden = modo !== 'corrida';

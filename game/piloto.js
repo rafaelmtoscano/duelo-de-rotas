@@ -176,7 +176,12 @@
     ctx.restore();
   }
 
-  const piloto = { primeiraDiferenca, simularEscolha, comporRota, resultado, faseLiberada, criarTreino, efeitoTrecho, contornosSerra, criarSons, desenharComposicao };
+  function registrarTempo(anterior, tempo, valido) {
+    const melhor = anterior?.melhor ?? null;
+    return { ultimo: tempo, melhor: valido ? Math.min(melhor ?? Infinity, tempo) : melhor };
+  }
+
+  const piloto = { registrarTempo, primeiraDiferenca, simularEscolha, comporRota, resultado, faseLiberada, criarTreino, efeitoTrecho, contornosSerra, criarSons, desenharComposicao };
   if (typeof module !== 'undefined' && module.exports) module.exports = piloto;
   else root.PilotoRotas = piloto;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

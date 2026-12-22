@@ -194,7 +194,23 @@
     return nova;
   }
 
-  const piloto = { reordenar, registrarTempo, primeiraDiferenca, simularEscolha, comporRota, resultado, faseLiberada, criarTreino, efeitoTrecho, contornosSerra, criarSons, desenharComposicao };
+  // Compara dois ótimos condicionados ao mesmo caminho já percorrido.
+  function decisaoChave(motor, fase, rota) {
+    let antes = { custo: fase.melhorKm, rota: fase.melhorRota }, chave = null;
+    for (let k = 0; k < rota.length; k++) {
+      const prefixo = rota.slice(0,k);
+      const depois = simularEscolha(motor, fase, prefixo, rota[k]);
+      const perda = depois ? depois.custo - antes.custo : Infinity;
+      if (perda > (chave?.perda || 0) + 1e-6) {
+        chave = { k, perda, prefixo, sugestao: antes.rota[k], antes: antes.custo, depois: depois?.custo };
+      }
+      if (!depois) break;
+      antes = depois;
+    }
+    return chave;
+  }
+
+  const piloto = { decisaoChave, reordenar, registrarTempo, primeiraDiferenca, simularEscolha, comporRota, resultado, faseLiberada, criarTreino, efeitoTrecho, contornosSerra, criarSons, desenharComposicao };
   if (typeof module !== 'undefined' && module.exports) module.exports = piloto;
   else root.PilotoRotas = piloto;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

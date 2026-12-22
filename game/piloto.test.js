@@ -59,3 +59,10 @@ assert.deepEqual(reordenar(jogador,4,2), [3,2,4,1]);
 assert.deepEqual(reordenar(jogador,1,3,true), [4,1,2,3]);
 assert.deepEqual(reordenar(jogador,1,0), jogador);
 assert.deepEqual(jogador,[4,3,2,1]);
+
+const { decisaoChave } = require('./piloto.js');
+assert.equal(decisaoChave(D,treino,treino.melhorRota),null);
+const chave = decisaoChave(D,treino,treino.rivalRota);
+assert(chave.perda > 0);
+assert.equal(simularEscolha(D,treino,chave.prefixo,chave.sugestao).custo,chave.antes);
+assert.equal(decisaoChave(D,{...fase,urgente:{i:1,ate:1}},jogador).perda,Infinity);

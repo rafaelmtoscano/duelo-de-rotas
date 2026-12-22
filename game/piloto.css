@@ -268,3 +268,7 @@
   #ordemPiloto { order: 4; width: 100%; }
   .piloto[data-modo="plano"] .base:has(#chips[hidden]) { grid-template-rows: auto auto auto 0 auto; }
 }
+.piloto .res__mais [data-a="chave"] { font-weight: 600; }
+.piloto .res__mais [data-a="chave"]::before { content: "◎ "; }
+.piloto .simulacao { color: var(--rota-relevo); }
+.piloto #simulacaoTexto { color: inherit; }

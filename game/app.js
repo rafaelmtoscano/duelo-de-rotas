@@ -92,7 +92,7 @@
     const antes = selosTotal();
     const st = Math.min(D.estrelas(seu, F, rota), usouDica ? 2 : 3);
     const naMelhor = D.noPrazo(seu, F, rota) && seu <= F.melhorKm * 1.005;
-    res = { seu, st }; modo = 'fim'; fimEm = performance.now();
+    res = { seu, st, chave: P1.decisaoChave(D,F,rota) }; modo = 'fim'; fimEm = performance.now();
     const anterior = save.tempos[F.id];
     const tempos = P1.registrarTempo(anterior, seu, st > 0);
     if (!ARTE) {
@@ -149,7 +149,9 @@
     $('resAcoes').innerHTML = '<button class="btn btn--primary" data-a="replay" type="button">Rever duelo</button>' +
       (prox ? `<button class="btn btn--secondary" data-a="prox" type="button">Fase ${i + 2}</button>` :
         '<button class="btn btn--secondary" data-a="de-novo" type="button">Revanche</button>');
-    $('resMais').innerHTML = (F.treino ? '<button data-a="campanha" type="button">Jogar campanha</button>' : '') +
+    const chave = res.chave;
+    $('resMais').innerHTML = (chave ? `<button data-a="chave" type="button">${chave.k+1}ª parada · ${chave.depois ? '+' + tm(chave.perda) : 'urgência'}</button>` : '') +
+      (F.treino ? '<button data-a="campanha" type="button">Jogar campanha</button>' : '') +
       (prox ? '<button data-a="de-novo" type="button">Revanche</button>' : '') +
       (naMelhor ? '' : '<button data-a="editar" type="button">Ajustar rota</button><button data-a="analise" type="button">Analisar</button>') +
       (F.data ? '<button data-a="copiar" type="button">Copiar resultado</button>' : '') +
@@ -160,7 +162,7 @@
   }
   // O replay explica dados que o algoritmo realmente comparou. O jogador controla o ritmo.
   let replayIndice = 0, replayAuto = false, replayUltimo = 0;
-  function replay() {
+  function replay(destacar = false) {
     const nome = i => F.pts[i][0], r = F.rivalNome, q = [];
     if (F.rival === 'arquiteto') {
       D.explicarInsercao(F.D, F.urgente).forEach(p => q.push({
@@ -194,8 +196,20 @@
       }));
     }
     q.push({ t: F.rivalRota, titulo: 'Rota final', txt: `${r} ${tm(F.rivalKm)} · melhor rota ${tm(F.melhorKm)}.` });
+    const chave = res.chave;
+    if (chave) {
+      const { prefixo, sugestao, k, antes, depois } = chave;
+      const de = prefixo.at(-1) || 0;
+      const candidatos = F.pts.flatMap((_, i) => i && !prefixo.includes(i) ? [{i,custo:F.D[de][i]}] : []);
+      q.push({ chave:true, de, para:sugestao, t:[...prefixo,sugestao], candidatos,
+        titulo: `${k+1}ª parada · ${nome(de)}`,
+        txt: depois ? `Ao escolher ${nome(rota[k])}, o menor tempo possível passou de ${tm(antes)} para ${tm(depois)}. Tente ${nome(sugestao)}.`
+          : `Era a última chance de entregar em ${nome(sugestao)}.`,
+        detalhe:'Selecione uma cidade para comparar a melhor continuação, incluindo a volta.' });
+    }
     quadros = q; modo = 'replay';
     replayIndice = F.rival === 'ligeiro' ? P1.primeiraDiferenca(rota, F.rivalRota) : 0;
+    if (destacar && chave) replayIndice = q.length - 1;
     replayAuto = false; replayUltimo = performance.now();
     $('resultado').hidden = true; hud(); atualizarReplay();
     $('replayTitulo').focus({ preventScroll: true });
@@ -204,7 +218,8 @@
     const f = quadros[replayIndice];
     agendar();
     realcar($('replayTitulo')); realcar($('replayTexto'));
-    $('replayEtapa').textContent = `Passo ${replayIndice + 1} de ${quadros.length}`;
+    $('replayPainel').querySelector('.replay-leitura').scrollTop = 0;
+    $('replayEtapa').textContent = f.chave ? 'Decisão-chave' : `Passo ${replayIndice + 1} de ${quadros.length}`;
     $('replayTitulo').textContent = f.titulo; $('replayTexto').textContent = f.txt;
     $('replayDetalhe').textContent = f.detalhe || '';
     simulacao = null;
@@ -215,19 +230,19 @@
     $('replayComparacao').hidden = !mesmoPrefixo;
     if (mesmoPrefixo) {
       const linha = (rotulo, cidade, css) => `<span><i class="amostra ${css}"></i>${rotulo} · ${F.pts[cidade][0]} <b>${tm(F.D[f.de][cidade])}</b></span>`;
-      const totais = jogador !== f.para
+      const totais = !f.chave && jogador !== f.para
         ? `<p class="replay-totais">Viagem completa · Você ${tm(res.seu)} · ${F.rivalNome} ${tm(F.rivalKm)}</p>` : '';
-      $('replayComparacao').innerHTML = linha('Você', jogador, '') + linha(F.rivalNome, f.para, 'amostra--rival') + totais;
+      $('replayComparacao').innerHTML = linha('Você', jogador, '') + linha(f.chave ? 'Sugestão' : F.rivalNome, f.para, 'amostra--rival') + totais;
     }
     $('replayOpcoes').innerHTML = (f.candidatos || []).map(c => {
       const escolhido = c.i === f.para;
-      const item = `${F.pts[c.i][0]} <strong>${tm(c.custo)}${escolhido ? ' · escolhida' : ''}</strong>`;
+      const item = `${F.pts[c.i][0]} <strong>${tm(c.custo)}${escolhido ? (f.chave ? ' · sugestão' : ' · escolhida') : ''}</strong>`;
       const conteudo = trecho ? `<button type="button" class="alternativa" data-cidade="${c.i}" aria-label="E se eu passasse por ${F.pts[c.i][0]}?">${item}</button>` : item;
       return `<li${escolhido ? ' class="escolhida"' : ''}>${conteudo}</li>`;
     }).join('');
     $('replayAlternativas').querySelector('summary').textContent = trecho ? 'E se eu passasse por aqui?' : 'Ver detalhes';
     $('replayAlternativas').hidden = !f.detalhe && !f.candidatos?.length;
-    $('replayAlternativas').open = Boolean(trecho && f.candidatos.length <= 4);
+    $('replayAlternativas').open = Boolean(trecho && (f.chave || f.candidatos.length <= 4));
     $('replayAnterior').disabled = replayIndice === 0;
     $('replayProximo').disabled = replayIndice === quadros.length - 1;
     $('replayPlay').textContent = replayAuto ? 'Pausar' : 'Reproduzir';
@@ -512,7 +527,16 @@
       if ($('corridaEu').textContent !== eu) $('corridaEu').textContent = eu;
       if ($('corridaRival').textContent !== ele) $('corridaRival').textContent = ele;
       if (!ARTE && t > 6500 + 600) terminar();
-    } else if (modo === 'fim') { estrada(rival, cores.rival, 5, null, .95); estrada(meu, ACC, 6, null, 1); }
+    } else if (modo === 'fim') {
+      const p = parado || ARTE ? 1 : clamp((now-fimEm)/420,0,1);
+      estrada(rival, cores.rival, 5, F.rivalKm*p, .95);
+      estrada(meu, ACC, 6, seu*p, 1);
+      if (res.chave) {
+        const [x,y] = P(rota[res.chave.k]);
+        ctx.save(); ctx.strokeStyle = '#ffad92'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(x,y,17+12*(1-p),0,Math.PI*2); ctx.stroke(); ctx.restore();
+      }
+    }
     else if (modo === 'replay') {
       const f = quadroAtual(now);
       if (!f) { modo = 'fim'; $('resultado').hidden = false; hud(); }
@@ -763,6 +787,7 @@
   const acaoRes = e => {
     const b = e.target.closest('button'), a = b && b.dataset.a; if (!a) return;
     tocar('controle');
+    if (a === 'chave') { replay(true); return; }
     if (a === 'campanha') { location.href = 'jogar.html'; return; }
     if (a === 'exportar') { try { sessionStorage.setItem('duelo.transferencia', JSON.stringify({ versao: 1, titulo: F.titulo + ' · ' + F.regiaoNome, pontos: [F.pts[0], ...rota.map(i => F.pts[i])], retorno: true, fixarDestino: false, notas: '' })); location.href = 'criar.html'; } catch (e) { b.textContent = 'Armazenamento indisponível'; } } else if (a === 'prox') carregar(FASES[FASES.indexOf(F) + 1]); else if (a === 'de-novo') carregar(F); else if (a === 'editar') { modo = 'plano'; $('resultado').hidden = true; aviso = 'Desfaça paradas para mudar a ordem.'; hud(); $('desfazer').focus({ preventScroll: true }); } else if (a === 'replay') replay(); else if (a === 'analise') analisar();
     else if (a === 'copiar') {
@@ -790,12 +815,18 @@
     alternativaAtiva = cidade;
     const alternativa = P1.simularEscolha(D, F, quadro.t.slice(0, -1), cidade);
     simulacao = alternativa;
+    const referencia = P1.simularEscolha(D,F,quadro.t.slice(0,-1),quadro.para);
+    const delta = alternativa && referencia ? alternativa.custo - referencia.custo : 0;
+    const impacto = Math.abs(delta) < 1e-6 ? 'mesmo total' :
+      (delta < 0 ? '−' : '+') + tm(Math.abs(delta));
+    tocar('controle');
     $('replaySimulacao').hidden = false;
     $('simulacaoTexto').textContent = alternativa
-      ? `${F.pts[cidade][0]} · melhor total: ${tm(alternativa.custo)}.`
+      ? `${F.pts[cidade][0]} · melhor volta ${tm(alternativa.custo)} · ${impacto} vs. ${F.pts[quadro.para][0]}.`
       : 'Esta opção não cumpre o prazo da entrega urgente.';
     $('replayAlternativas').open = true;
     $('voltarDoTeste').focus();
+    $('replaySimulacao').scrollIntoView({block:'nearest'});
   }
   $('replayOpcoes').addEventListener('click', e => {
     const botao = e.target.closest('[data-cidade]');

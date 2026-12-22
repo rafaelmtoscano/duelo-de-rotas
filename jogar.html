@@ -25,11 +25,12 @@
 }
 </style>
 <link rel="stylesheet" href="game/game.css?v=16">
-<link rel="stylesheet" href="assets/rotas.css?v=1">
-<link rel="stylesheet" href="game/piloto.css?v=13">
+<link rel="stylesheet" href="assets/rotas.css?v=2">
+<link rel="stylesheet" href="game/piloto.css?v=14">
 <link rel="stylesheet" href="assets/interacoes.css?v=1">
 </head>
 <body class="jogo piloto">
+<div id="mapaFundo" aria-hidden="true"></div>
 <canvas id="mapa" role="img" aria-label="Mapa da fase com a base e as cidades da rota. Use Tab e Enter para escolher cidades pelo teclado."></canvas>
 
 <header class="topo">
@@ -44,7 +45,7 @@
 <div class="tanque">
   <div class="tanque__txt"><span id="rodado"></span><span id="infoFase"></span><span id="tanqueTxt"></span></div>
   <div class="tanque__barra"><i id="tanqueFill"></i></div>
-  <span id="terrenoLegenda" class="terreno-legenda" hidden></span>
+  <ul id="terrenoLegenda" class="terreno-legenda" aria-label="Condições desta fase" hidden></ul>
 </div>
 
 <footer class="base">
@@ -74,7 +75,7 @@
     <span id="contagemParadas"></span>
     <button id="inverter" type="button" class="chip" aria-pressed="false" hidden>Inverter</button>
     <span id="ordemPiloto" role="group" aria-label="Ordem da rota"></span>
-    <span id="previewTrecho" aria-label="Último trecho"></span>
+    <span id="previewTrecho" aria-label="Último trecho" aria-live="polite"></span>
   </div>
   <p id="regraUrgente" class="regra-urgente" hidden></p>
   <div class="chips" id="chips" aria-label="Paradas que faltam"></div>
@@ -121,8 +122,8 @@
   </div>
 </div>
 
-<script src="game/engine.js?v=15"></script>
+<script src="game/engine.js?v=16"></script>
 <script src="game/piloto.js?v=11"></script>
-<script src="game/app.js?v=29"></script>
+<script src="game/app.js?v=30"></script>
 </body>
 </html>

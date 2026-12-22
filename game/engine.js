@@ -210,7 +210,20 @@
     }
     const rod = (i, j) => rodovias.some(p => (p[0] === i && p[1] === j) || (p[0] === j && p[1] === i));
     // custo = tempo, em km de estrada livre: rodovia rende mais, serra e trânsito rendem menos
-    const D = K.map((l, i) => l.map((d, j) => rod(i, j) ? d * .55 : d * (1 + zonas.reduce((s, z) => s + dentro(XY[i], XY[j], [z.x, z.y], z.raio) * (z.f - 1), 0))));
+    const trechosTerra = K.map(linha => linha.map(() => []));
+    const D = K.map((linha, i) => linha.map((distancia, j) => {
+      if (rod(i, j)) {
+        trechosTerra[i][j].push('rodovia');
+        return distancia * .55;
+      }
+      let acrescimo = 0;
+      for (const zona of zonas) {
+        const fracao = dentro(XY[i], XY[j], [zona.x, zona.y], zona.raio);
+        if (fracao > 0) trechosTerra[i][j].push(zona.tipo);
+        acrescimo += fracao * (zona.f - 1);
+      }
+      return distancia * (1 + acrescimo);
+    }));
     let urgente = null;
     if (o.urgente) { const c = pts.map((_, i) => i).slice(1).sort((a, b) => D[0][b] - D[0][a]); urgente = { i: c[Math.floor(r() * Math.ceil(c.length / 2))], ate: paradas > 8 ? 3 : 2 }; }
     const g = guloso(D, urgente), e = exato(D, urgente), passos = [];
@@ -218,7 +231,7 @@
     const rota = rival === 'ligeiro' ? g : rival === 'arquiteto' ? insercao(D, urgente) : rival === 'revisor' ? doisOpt(D, g, passos, urgente)
       : rival === 'lapidador' ? ajustar(D, g, passos, urgente) : rival === 'veterano' ? (vet = veterano(D, urgente, seed)).rota : e, melhorKm = comprimento(D, e);
     return { mundo, mundoNome: MUNDOS[mundo].nome, mundoFala: MUNDOS[mundo].fala, regiao, regiaoNome: R.nome, paradas, rival, rivalNome: RIVAIS[rival].nome, rivalFala: RIVAIS[rival].fala,
-      pts, D, K, zonas, rodovias, urgente, rivalRota: rota, rivalKm: comprimento(D, rota), melhorRota: e, melhorKm, folga, tanque: melhorKm * (1 + folga),
+      pts, D, K, zonas, rodovias, trechosTerra, urgente, rivalRota: rota, rivalKm: comprimento(D, rota), melhorRota: e, melhorKm, folga, tanque: melhorKm * (1 + folga),
       gulosoRota: g, gulosoKm: comprimento(D, g), passos, vet };
   }
   const fase = i => Object.assign(montar(FASES[i]), { id: String(i + 1), titulo: 'Fase ' + (i + 1) });

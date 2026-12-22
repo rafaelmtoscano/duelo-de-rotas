@@ -6,7 +6,14 @@
   const estilo = getComputedStyle(document.body), cor = nome => estilo.getPropertyValue(nome).trim();
   const [BG, INK, ACC, MUT] = ['--p-bg', '--p-ink', '--p-accent', '--p-muted'].map(cor);
   const cores = { texto: INK, jogador: ACC, rival: cor('--rota-rival'), malha: cor('--rota-malha'), simulacao: cor('--rota-relevo') };
-  const contornos = P1.contornosSerra(20);
+  const terrenoCores = {
+    serra: cor('--serra'),
+    rodovia: cor('--rodovia'),
+    transito: cor('--transito'),
+  };
+  const contornos = P1.contornosSerra(22);
+  const nomeTerreno = { serra: 'Serra', rodovia: 'Rodovia', transito: 'Trânsito' };
+  const fundo = $('mapaFundo');
   let gesto, fimEm = 0, simulacao = null, resultadoPorTempo = false;
   const sons = P1.criarSons();
   const tocar = acao => { if (save.som && !ARTE) sons.tocar(acao); };
@@ -54,12 +61,15 @@
   function limparEdicao() {
     origem = 0; arraste = null; inverter = false; hover = 0;
   }
-  let exemploAte = 0, visto = false;
+  let exemploAte = 0, visto = false, entradaMapa = 0;
   function carregar(f) {
     if (!visto && !ARTE) exemploAte = performance.now() + 3300;
     visto = true;
     limparEdicao(); edicoes = [];
     F = f;
+    entradaMapa = performance.now();
+    fundo.dataset.regiao = f.regiao;
+    realcarFundo();
     resultadoPorTempo = false;
     rota = []; res = null; quadros = null; gesto = null; simulacao = null; hover = 0;
     modo = 'plano'; usouDica = false; dicaAlvo = 0; aviso = ''; an = null;
@@ -75,7 +85,7 @@
     gesto = { tipo: 'entrada', inicio: performance.now(), cidade: i };
     tocar('parada');
     rota.push(i); hover = 0; dicaAlvo = 0; aviso = ''; hud();
-    realcar($('contagemParadas')); realcar($('previewTrecho'));
+    realcar($('contagemParadas')); realcar($('previewTrecho')); realcarFundo();
   }
   function largar() {
     if (!fechada() || modo !== 'plano') return;
@@ -396,8 +406,15 @@
     $('faseTxt').innerHTML = `${F.data ? 'Desafio diário' : F.titulo}<span class="so-largo"> / ${F.regiaoNome}</span>`;
     const meta = save.tempos[F.id]?.melhor;
     $('infoFase').textContent = plano && meta != null ? 'Recorde ' + tm(meta) : '';
-    $('terrenoLegenda').hidden = !F.zonas.length || modo === 'fim';
-    $('terrenoLegenda').textContent = F.zonas.map(z => z.nome + ' ×' + String(z.f).replace('.', ',')).join(' · ');
+    const legenda = $('terrenoLegenda');
+    legenda.hidden = !plano || (!F.rodovias.length && !F.zonas.length);
+    if (!legenda.hidden) {
+      const regras = F.rodovias.length ? ['<li class="rodovia">Rodovia −45%</li>'] : [];
+      for (const zona of F.zonas) {
+        regras.push(`<li class="${zona.tipo}">${zona.nome} ×${String(zona.f).replace('.', ',')}</li>`);
+      }
+      legenda.innerHTML = regras.join('');
+    }
     $('dueloAoVivo').hidden = modo !== 'corrida';
     $('corridaRivalNome').textContent = F.rivalNome;
     $('ordemRota').hidden = !plano;
@@ -431,7 +448,8 @@
     $('chips').innerHTML = plano ? F.pts.map((p, i) => i && !rota.includes(i)
       ? `<button class="chip" data-i="${i}" type="button"${urg?.i === i ? ' data-urgente' : ''}>${p[0]}</button>` : '').join('') : '';
     $('chips').hidden = !plano || fechou;
-    $('previewTrecho').textContent = plano && rota.length ? resumoTrecho(rota.at(-2) || 0, rota.at(-1)) : '';
+    const trecho = plano && rota.length ? resumoTrecho(rota.at(-2) || 0, rota.at(-1), true) : '';
+    if ($('previewTrecho').textContent !== trecho) $('previewTrecho').textContent = trecho;
     $('desfazer').disabled = !rota.length;
     $('pedir').textContent = fechou ? 'Analisar' : 'Dica';
     $('pedir').setAttribute('aria-label', $('pedir').textContent);
@@ -525,10 +543,12 @@
     const margem = estreita ? 38 : resultado ? 90 : 128;
     const largura = Math.max(W - painel - 2 * margem, 72);
     const altura = Math.max(H - top - baixo, 72);
-    V = { bot: baixo, latC, lonC, cs, k: Math.min(largura / ((lo1 - lo0) * cs), altura / (la1 - la0)),
+    const inclinacao = F.zonas.length || F.rodovias.length ? .72 : 1;
+    const k = Math.min(largura / ((lo1 - lo0) * cs), altura / ((la1 - la0) * inclinacao));
+    V = { bot: baixo, latC, lonC, cs, k, inclinacao,
       cx: (W - painel) / 2, cy: top + altura / 2, topo: top, limite: W - painel, altura, largura };
   }
-  const proj = (lat, lon) => [V.cx + (lon - V.lonC) * V.cs * V.k, V.cy - (lat - V.latC) * V.k];
+  const proj = (lat, lon) => [V.cx + (lon - V.lonC) * V.cs * V.k, V.cy - (lat - V.latC) * V.k * V.inclinacao];
   const P = i => proj(F.pts[i][1], F.pts[i][2]);
   const ciclo = (t, aberta) => aberta ? [0, ...t] : [0, ...t, 0];
   function ponto(c, ate) {
@@ -563,55 +583,142 @@
   }
   function caixa(x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
   const fonte = (peso, tam, fam) => { ctx.font = `${peso} ${tam}px ${fam === 'm' ? '"JetBrains Mono", ui-monospace, monospace' : fam === 'd' ? '"Epilogue", system-ui, sans-serif' : '"Epilogue", system-ui, sans-serif'}`; };
-  function resumoTrecho(origem, cidade) {
-    const diferenca = P1.efeitoTrecho(F, origem, cidade);
-    const efeito = Math.round(D.horas(Math.abs(diferenca)) * 60)
-      ? ` · ${diferenca > 0 ? '+' : '−'}${tm(Math.abs(diferenca))}` : '';
-    return tm(F.D[origem][cidade]) + efeito;
+  function resumoTrecho(origem, cidade, incluirRegra = false) {
+    const tempo = F.D[origem][cidade];
+    const diferenca = minutos(tempo) - minutos(F.K[origem][cidade]);
+    const efeitos = F.trechosTerra[origem][cidade];
+    const regra = efeitos.map(tipo => nomeTerreno[tipo]).join(' + ');
+    const saldo = diferenca ? `${diferenca > 0 ? '+' : '−'}${formatarMinutos(Math.abs(diferenca))}` : '';
+    return [tm(tempo), [incluirRegra ? regra : '', saldo].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
   }
 
-  // O perímetro pontilhado delimita a área de custo do motor.
-  function terreno() {
-    const esc = V.k / (111.2 * 1.25);
-    for (const z of F.zonas) {
-      const [x, y] = proj(z.lat, z.lon), raio = z.raio * esc;
+  // A luz responde à entrada e às paradas. O tabuleiro fica imóvel entre as interações.
+  let luzMapa;
+  function realcarFundo() {
+    if (parado || ARTE || !fundo.animate) return;
+    luzMapa?.cancel();
+    luzMapa = fundo.animate([{ opacity: .52 }, { opacity: 1 }, { opacity: .74 }],
+      { duration: 1050, easing: 'ease-out' });
+  }
+
+  function malhaMapa() {
+    const { cx, cy, limite, topo, altura, largura } = V;
+    const rx = Math.min(limite * .49, largura * .78 + 50);
+    const ry = altura * .64;
+    ctx.save();
+    ctx.fillStyle = cores.malha;
+    for (let y = Math.max(topo - 12, cy - ry); y < Math.min(H - V.bot + 8, cy + ry);) {
+      const profundidade = clamp((y - cy) / ry * .5 + .5, 0, 1);
+      const passo = 10 + profundidade * 8;
+      for (let x = Math.ceil(Math.max(8, cx - rx) / passo) * passo; x < Math.min(limite - 8, cx + rx); x += passo) {
+        const distancia = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2;
+        if (distancia >= 1) continue;
+        ctx.globalAlpha = .83 * (1 - distancia);
+        const tamanho = 1 + .75 * profundidade;
+        ctx.fillRect(x, y, tamanho, tamanho);
+      }
+      y += 7 + profundidade * 9;
+    }
+    ctx.restore();
+  }
+
+  function formaZona(zona) {
+    const [x, y] = proj(zona.lat, zona.lon);
+    const raio = zona.raio * V.k / (111.2 * 1.25);
+    return { x, y, raio, profundidade: raio * V.inclinacao };
+  }
+
+  function terreno(now) {
+    const de = rota.at(-1) || 0;
+    const destino = modo === 'plano' && hover && !rota.includes(hover) ? hover : 0;
+    const efeitos = destino ? F.trechosTerra[de][destino] : [];
+    const entrada = parado || ARTE ? 1 : clamp((now - entradaMapa) / 660, 0, 1);
+    for (const zona of F.zonas) {
+      const { x, y, raio, profundidade } = formaZona(zona);
+      const destaque = efeitos.includes(zona.tipo);
       ctx.save();
       ctx.translate(x, y);
       ctx.lineWidth = 1;
-      if (z.tipo === 'serra') {
+      if (zona.tipo === 'serra') {
+        // A elipse graduada marca a zona de custo. As curvas empilhadas mostram o relevo.
         ctx.strokeStyle = cores.simulacao;
-        const salto = raio < 60 ? 3 : raio < 97 ? 2 : 1;
-        ctx.fillStyle = BG;
-        contornos.forEach((curva, i) => {
-          if (i % salto) return;
-          ctx.beginPath();
-          curva.forEach(([px, py], j) => j ? ctx.lineTo(px * raio, py * raio) : ctx.moveTo(px * raio, py * raio));
-          ctx.closePath();
-          ctx.globalAlpha = 1; ctx.fill();
-          ctx.globalAlpha = .37 + i * .017 + (i % 4 ? 0 : .12);
-          ctx.stroke();
-        });
-        ctx.globalAlpha = .67;
-        ctx.setLineDash([1.5, 5]);
-      } else {
-        ctx.strokeStyle = cores.rival;
-        ctx.setLineDash([4, 5]);
-        ctx.globalAlpha = .65;
-        for (const f of [.53, .76]) {
-          ctx.beginPath(); ctx.arc(0, 0, raio * f, 0, Math.PI * 2); ctx.stroke();
+        const marcas = raio > 100 ? 144 : raio > 55 ? 96 : 56;
+        ctx.beginPath();
+        for (let i = 0; i < marcas; i++) {
+          const a = 2 * Math.PI * i / marcas;
+          const u = Math.cos(a), v = Math.sin(a);
+          const comprimento = i % 6 === 0 ? 8 : 4;
+          ctx.moveTo(u * raio, v * profundidade);
+          ctx.lineTo(u * (raio + comprimento), v * (profundidade + comprimento));
         }
+        ctx.globalAlpha = destaque ? .8 : .49;
+        ctx.stroke();
+        const salto = raio < 45 ? 2 : 1;
+        for (const [i, curva] of contornos.entries()) {
+          if (i % salto && i !== contornos.length - 1) continue;
+          const nivel = i / (contornos.length - 1);
+          const revelado = clamp((entrada - nivel * .56) / .44, 0, 1);
+          if (!revelado) continue;
+          ctx.beginPath();
+          for (const [j, [px, py]] of curva.entries()) {
+            const posY = py * profundidade + (1 - revelado) * nivel * 13;
+            if (j === 0) ctx.moveTo(px * raio * 1.065, posY);
+            else ctx.lineTo(px * raio * 1.065, posY);
+          }
+          ctx.closePath();
+          ctx.fillStyle = i % 5 === 0 ? '#20262a' : '#1c2023';
+          ctx.globalAlpha = revelado;
+          ctx.fill();
+          ctx.globalAlpha = revelado * ((destaque ? .59 : .41) + nivel * .21);
+          ctx.stroke();
+        }
+      } else {
+        // Brilho difuso dentro da zona e contornos interrompidos para diferenciar da serra.
+        ctx.scale(1, V.inclinacao);
+        const gradiente = ctx.createRadialGradient(0, 0, 0, 0, 0, raio);
+        gradiente.addColorStop(0, terrenoCores.transito + (destaque ? '58' : '36'));
+        gradiente.addColorStop(.73, terrenoCores.transito + '15');
+        gradiente.addColorStop(1, terrenoCores.transito + '03');
+        ctx.fillStyle = gradiente;
+        ctx.strokeStyle = terrenoCores.transito;
+        ctx.globalAlpha = .66 + .34 * entrada;
+        ctx.beginPath();
+        ctx.arc(0, 0, raio, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.setLineDash([3, 5]);
+        ctx.stroke();
+        ctx.globalAlpha = destaque ? .63 : .38;
+        ctx.setLineDash([5, 7]);
+        ctx.beginPath();
+        ctx.arc(0, 0, raio * .71, 0, Math.PI * 2);
+        ctx.stroke();
       }
-      ctx.beginPath(); ctx.arc(0, 0, raio, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
     }
     for (const [i, j] of F.rodovias) {
-      const [x, y] = P(i), [bx, by] = P(j), l = Math.hypot(bx - x, by - y) || 1;
-      const nx = -(by - y) / l * 2.5, ny = (bx - x) / l * 2.5;
+      const [x, y] = P(i), [bx, by] = P(j);
+      const l = Math.hypot(bx - x, by - y) || 1;
+      const nx = -(by - y) / l * 4, ny = (bx - x) / l * 4;
+      const selecionada = (i === de && j === destino) || (j === de && i === destino);
+      const caminho = (ox, oy) => {
+        ctx.beginPath();
+        ctx.moveTo(x + ox, y + oy);
+        ctx.lineTo(bx + ox, by + oy);
+        ctx.stroke();
+      };
       ctx.save();
-      ctx.globalAlpha = .47; ctx.strokeStyle = cores.simulacao; ctx.lineWidth = 1;
-      for (const s of [1, -1]) {
-        ctx.beginPath(); ctx.moveTo(x + nx * s, y + ny * s); ctx.lineTo(bx + nx * s, by + ny * s); ctx.stroke();
-      }
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = terrenoCores.rodovia;
+      ctx.globalAlpha = selecionada ? .24 : .085;
+      ctx.lineWidth = 10;
+      caminho(0, 0);
+      ctx.globalAlpha = selecionada ? .95 : .58;
+      ctx.lineWidth = 1.25;
+      caminho(nx, ny);
+      caminho(-nx, -ny);
+      ctx.setLineDash([2, 7]);
+      ctx.globalAlpha = selecionada ? .83 : .34;
+      caminho(0, 0);
       ctx.restore();
     }
   }
@@ -626,18 +733,8 @@
       P1.desenharComposicao(ctx, F.D, rota, F.rivalRota, area, cores, entrada);
       return;
     }
-    {
-      const cx = V.cx, cy = V.cy, rx = Math.min(V.limite * .46, V.largura * .78 + 50), ry = V.altura * .65;
-      ctx.fillStyle = cores.malha;
-      for (let y = Math.max(100, cy - ry); y < Math.min(H, cy + ry); y += 13) {
-        for (let x = Math.max(16, cx - rx); x < Math.min(V.limite - 16, cx + rx); x += 13) {
-          const d = Math.hypot((x - cx) / rx, (y - cy) / ry);
-          if (d < 1) { ctx.globalAlpha = .76 * (1 - d * d); ctx.fillRect(x, y, 1.5, 1.5); }
-        }
-      }
-      ctx.globalAlpha = 1;
-    }
-    terreno();
+    malhaMapa();
+    terreno(now);
 
     const prevista = arraste?.prevista || rota;
     const meu = ciclo(prevista, !fechada()), rival = ciclo(F.rivalRota), seu = rodado(prevista);
@@ -785,10 +882,13 @@
       rotulo(F.pts[i][0], x, y, eUrg ? 25 : n < 0 ? 14 : 21, eUrg ? ACC : INK);
     }
     for (const z of F.zonas) {
-      const [x, y] = proj(z.lat, z.lon);
-      const raio = z.raio * V.k / (111.2 * 1.25);
-      if (z.tipo !== 'serra') { rotulo(z.nome, x, y, Math.min(40, raio * .46), cores.rival); continue; }
-      const px = x + raio * .1, py = y - raio * .8, alto = py - (W > 760 ? 46 : 31);
+      const { x, y, raio, profundidade } = formaZona(z);
+      if (z.tipo !== 'serra') {
+        rotulo('Trânsito', x, y - profundidade * .69, 11, terrenoCores.transito);
+        continue;
+      }
+      const px = x + raio * .1, py = y - profundidade * .83;
+      const alto = py - (W > 760 ? 44 : 31);
       const txt = 'Serra ×' + String(z.f).replace('.', ',');
       fonte(600, W > 760 ? 13 : 11, 't');
       const largura = ctx.measureText(txt).width + 22;
@@ -799,7 +899,7 @@
       });
       if (!lado) continue;
       ctx.save(); ctx.translate(px, alto); ctx.scale(lado, 1);
-      ctx.strokeStyle = ctx.fillStyle = '#ffad92'; ctx.lineWidth = 1.5;
+      ctx.strokeStyle = ctx.fillStyle = terrenoCores.serra; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(0, py - alto); ctx.lineTo(0, 0); ctx.stroke();
       ctx.beginPath(); ctx.arc(0, 0, 3, 0, 7); ctx.fill();
       ctx.beginPath(); ctx.moveTo(0, 1); ctx.lineTo(largura, 1); ctx.lineTo(largura - 8, 12);
@@ -840,7 +940,7 @@
     pendente = false;
     desenhar(now);
     const animando = !parado && (modo === 'analise' ||
-      (modo === 'plano' && (now < exemploAte || hover || (gesto && now - gesto.inicio < 310))) ||
+      (modo === 'plano' && (now < exemploAte || now - entradaMapa < 680 || (gesto && now - gesto.inicio < 310))) ||
       (modo === 'fim' && now - fimEm < 460));
     if ((modo === 'fim' && automatico) || animando || modo === 'corrida' || (modo === 'replay' && replayAuto)) agendar();
   }

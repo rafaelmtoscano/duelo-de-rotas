@@ -9,10 +9,8 @@
     Curitiba: [648, 82], Cascavel: [301, 81], 'Foz do Iguaçu': [88, 117],
     'Santa Maria': [95, 395], Pelotas: [263, 482], Chapecó: [209, 241],
   };
-  const tempo = c => {
-    const min = Math.round(D.horas(c) * 60);
-    return Math.floor(min / 60) + ' h ' + String(min % 60).padStart(2, '0');
-  };
+  const minutos = custo => Math.round(D.horas(custo) * 60);
+  const tempo = min => Math.floor(min / 60) + ' h ' + String(min % 60).padStart(2, '0');
   const svg = (tag, attrs) => {
     const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
     for (const [k,v] of Object.entries(attrs)) el.setAttribute(k, v);
@@ -44,8 +42,9 @@
       Chapecó: 'C590 157 353 98',
     }[nome];
     linha.setAttribute('d', 'M648 82 ' + curva + ' ' + x + ' ' + y);
-    const delta = P.efeitoTrecho(fase, 0, i);
-    $('duracao').textContent = tempo(fase.D[0][i]);
+    const duracao = minutos(fase.D[0][i]);
+    const delta = duracao - minutos(fase.K[0][i]);
+    $('duracao').textContent = tempo(duracao);
     $('custo').textContent = delta > 0 ? ' · +' + tempo(delta) + ' pela serra' : ' · sem serra';
     if (!reduzir.matches && linha.animate) {
       linha.getAnimations().forEach(a => a.cancel());

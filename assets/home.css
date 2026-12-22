@@ -51,10 +51,10 @@ span.pino::after { border-radius: 0; background: currentColor; }
 .pino[aria-pressed=true]::after {
   background: currentColor; box-shadow: 0 0 0 8px #e2f3a22b,0 0 0 16px #e2f3a216,0 0 0 24px #e2f3a20c;
 }
-figcaption { border-top: 1px solid var(--linha); padding-top: 6px; }
+figcaption { padding-top: 6px; }
 figcaption strong, figcaption a { color: var(--lima); }
 figcaption a, .treinos a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; text-decoration: underline; text-underline-offset: 4px; }
-.treinos { border-top: 1px solid var(--linha); padding: 30px 0 38px; }
+.treinos { padding: 30px 0 38px; }
 h2 { font-size: clamp(28px, 4vw, 45px); letter-spacing: -.05em; font-weight: 500; margin-bottom: 19px; }
 .treinos-grade { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
 .treinos article { display: grid; grid-template-rows: auto auto 1fr auto; gap: 12px; padding: 18px 18px 12px; position: relative; border-top: 1px solid var(--linha); }
@@ -67,7 +67,7 @@ h2 { font-size: clamp(28px, 4vw, 45px); letter-spacing: -.05em; font-weight: 500
 .treinos h3 { font-size: clamp(18px, 2.5vw, 26px); letter-spacing: -.04em; font-weight: 500; }
 .treinos p, .regras p { color: var(--suave); font-size: 14px; line-height: 1.52; }
 .treinos a { justify-self: start; color: var(--lima); font-size: 14px; }
-.regras { border-top: 1px solid var(--linha); padding: 14px 0 22px; }
+.regras { padding: 14px 0 22px; }
 .regras summary { cursor: pointer; min-height: 44px; padding: 10px 0; font-size: 14px; }
 .regras p { max-width: 57ch; }
 .rodape { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--linha); padding: 20px 0 34px; }

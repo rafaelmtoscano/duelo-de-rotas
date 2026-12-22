@@ -214,3 +214,44 @@
   .piloto #previewTrecho { display: inline; font-size: 10px; }
   .piloto #previewTrecho:empty { display: none; }
 }
+.terreno-legenda {
+  justify-self: start; font: 400 11px/1.5 var(--font-mono);
+  color: var(--rota-relevo); display: inline-flex; gap: 7px; align-items: center;
+}
+.terreno-legenda::before {
+  width: 12px; height: 9px; content: ""; border: 1px solid currentColor;
+  border-radius: 50%; box-shadow: inset 0 0 0 2px var(--p-bg), inset 0 0 0 3px currentColor;
+}
+.piloto #resultado #modoResultado { justify-self: start; min-height: 44px; }
+.piloto #resultado .res__mais { gap: 0 12px; }
+.piloto #resultado .res__mais button { min-height: 44px; }
+.piloto #resultado .resultado-legenda { gap: 16px; }
+.piloto .tile--treino { min-height: 75px; }
+@media (max-width: 760px) {
+  .piloto #resultado .resultado-legenda { top: 55px; }
+  .piloto[data-modo="fim"] .tanque { visibility: hidden; }
+  .piloto #resultado .folha__in { max-height: 62dvh; }
+}
+.piloto #abrirFases { background: transparent; border: 0; gap: 12px; padding: 0 6px; }
+.piloto #abrirFases::before {
+  content: ""; width: 18px; height: 18px;
+  background: radial-gradient(circle, currentColor 1.4px, transparent 1.7px) 0 0 / 6px 6px;
+}
+.piloto #abrirFases:hover { color: var(--accent); }
+.piloto .chip:focus-visible, .piloto #chips .chip:hover { border-color: var(--accent); }
+.piloto #desfazer::before { content: "↶"; font-size: 20px; }
+.piloto #pedir::before { content: "✧"; font-size: 19px; }
+.piloto .tile--treino { border-color: #536165; }
+.piloto .tile--treino[data-treino="serra"] b { color:#ffad92; }
+.piloto .tile--treino[data-treino="caixeiro"] b { color:var(--rota-relevo); }
+@media(max-width:760px) {
+  .piloto #abrirFases { gap: 5px; }
+  .piloto #resultado .res__mais { gap: 0 9px; }
+  .piloto .acoes .btn { gap: 4px; }
+}
+
+@media (max-width: 760px) {
+  .piloto .base { grid-template-columns: minmax(0,1fr); column-gap: 0; }
+  .piloto .acoes, .piloto #chips { grid-column: 1 / -1; }
+  .piloto .folha__topo { flex-wrap: wrap; gap: 8px; }
+}

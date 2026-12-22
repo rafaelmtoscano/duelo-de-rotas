@@ -18,11 +18,30 @@
   function resumo(){return {minutos:C.custo(matriz(),model.retorno),km:road?road.km:C.custo(E.matriz(model.pontos),model.retorno),fonte:road?'Ruas · OSRM, sem trânsito ao vivo':'estimativa geográfica'};}
   function sync(){$('titulo').value=model.titulo;$('notas').value=model.notas;$('retorno').checked=model.retorno;$('destino').checked=model.fixarDestino;}
   function linkBtn(el,link,txt){el.textContent=txt;if(link){el.href=link.url;el.removeAttribute('aria-disabled');}else{el.removeAttribute('href');el.setAttribute('aria-disabled','true');}}
+  // Anima apenas as paradas que mudaram de posição.
+  const reduzir = matchMedia('(prefers-reduced-motion: reduce)');
+  let anteriores = new Map();
+  function atualizarOrdem() {
+    const atuais = new Map();
+    const itens = $('paradas').querySelectorAll('.parada');
+    model.pontos.forEach((p, i) => {
+      const chave = p.slice(1).join(','), item = itens[i], antes = anteriores.get(chave);
+      atuais.set(chave, item.offsetTop);
+      if (reduzir.matches || !item.animate) return;
+      if (antes == null) item.classList.add('nova');
+      else if (antes !== item.offsetTop) {
+        item.animate([{transform:'translateY(' + (antes - item.offsetTop) + 'px)'}, {transform:'none'}],
+          {duration:280, easing:'cubic-bezier(.22,.82,.24,1)'});
+      }
+    });
+    anteriores = atuais;
+  }
   function render(fit=false){
     const s=resumo(),ready=model.pontos.length>1,n=model.pontos.length;
     $('contador').textContent=n>1?`${n-1} de 12`:'';
     $('paradas').innerHTML=n?model.pontos.map((p,i)=>`<li class="parada"><span class="parada__n" aria-hidden="true">${i||'S'}</span><input aria-label="${i?'Nome da parada '+i:'Nome da saída'}" data-nome="${i}" value="${esc(p[0])}" maxlength="100"><button class="icone" data-action="subir" data-i="${i}" type="button" ${i?'':'disabled'} aria-label="${i===1?'Usar '+esc(p[0])+' como saída':'Subir '+esc(p[0])}" title="${i===1?'Virar a saída':'Subir'}">↑</button><button class="icone" data-action="remover" data-i="${i}" type="button" aria-label="Remover ${esc(p[0])}" title="Remover">×</button></li>`).join('')
       :'<li class="vazio micro">Adicione o ponto de saída.<br><button class="btn btn--secondary btn--sm" data-action="exemplo" type="button">Ver exemplo</button></li>';
+    atualizarOrdem();
     $('destino').disabled=model.retorno;
     $('tempo').textContent=ready?C.tempo(s.minutos):'—';
     $('distancia').textContent=ready?`${s.km==null?'calculando o traçado':s.km.toFixed(0)+' km'} · ${road?'tempos das ruas':'estimativa'} · ${model.retorno?'ida e volta':'só ida'}`:'Adicione a saída e pelo menos uma parada.';
@@ -40,9 +59,9 @@
   }
   function drawMap(fit){if(!map)return;layer.clearLayers();
     const points=model.pontos.map(p=>p.slice(1));
-    if(points.length>1){const line=road?.geometry?road.geometry.coordinates.map(p=>[p[1],p[0]]):C.trajeto(model.pontos,model.retorno).map(p=>p.slice(1));L.polyline(line,{color:'#111111',weight:9,opacity:.35}).addTo(layer);L.polyline(line,{color:'#d1a984',weight:5,opacity:.95,dashArray:road?.geometry?null:'8 9'}).addTo(layer);}
+    if(points.length>1){const line=road?.geometry?road.geometry.coordinates.map(p=>[p[1],p[0]]):C.trajeto(model.pontos,model.retorno).map(p=>p.slice(1));L.polyline(line,{color:'#111111',weight:9,opacity:.35}).addTo(layer);L.polyline(line,{color:'#e2f3a2',weight:5,opacity:.95,dashArray:road?.geometry?null:'8 9'}).addTo(layer);}
     model.pontos.forEach((p,i)=>{L.marker(p.slice(1),{icon:L.divIcon({className:'route-marker'+(i?'':' origem'),html:String(i||'S'),iconSize:[32,32],iconAnchor:[16,16]}),title:p[0]}).addTo(layer).bindTooltip((i?'Parada '+i:'Saída')+' · '+esc(p[0]));});
-    if(fit&&points.length){map.invalidateSize();map.fitBounds(points,{padding:[40,40],maxZoom:12});}
+    if(fit&&points.length){map.invalidateSize();map.fitBounds(points,{padding:[40,40],maxZoom:12,animate:!reduzir.matches});}
   }
   function add(p){try{C.validar({...model,pontos:[...model.pontos,p]});mudar(()=>model.pontos.push(p),model.pontos.length?'':'Saída marcada. Agora adicione as paradas.');$('cidade').value='';}catch(e){status(e.message);}}
   const catalogo=Object.values(E.REGIOES).flatMap(r=>r.cidades);
@@ -87,7 +106,7 @@
   $('importar').onclick=()=>$('arquivo').click();$('arquivo').onchange=async()=>{const file=$('arquivo').files[0];if(!file)return;try{if(file.size>100000)throw new Error('O arquivo deve ter até 100 KB.');const next=C.validar(JSON.parse(await file.text()));mudar(()=>model=next,'Roteiro aberto.');}catch(e){status('Arquivo recusado: '+e.message+' A rota atual foi mantida.');}finally{$('arquivo').value='';}};
   $('enquadrar').onclick=()=>drawMap(true);
   async function iniciar(){try{const r=await fetch('planner/config.json');if(r.ok)config={...config,...await r.json()};}catch{}
-    if(window.L){map=L.map('mapaCriador',{scrollWheelZoom:false}).setView([-15,-48],4);layer=L.layerGroup().addTo(map);
+    if(window.L){map=L.map('mapaCriador',{scrollWheelZoom:false,zoomAnimation:!reduzir.matches,fadeAnimation:!reduzir.matches}).setView([-15,-48],4);layer=L.layerGroup().addTo(map);
       L.tileLayer(config.tiles,{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
       // tocar no mapa adiciona a parada na hora; o nome se edita na lista
       map.on('click',e=>add([model.pontos.length?'Ponto '+model.pontos.length:'Saída',+e.latlng.lat.toFixed(6),+e.latlng.lng.toFixed(6)]));

@@ -1,164 +1,78 @@
 <!doctype html>
-<html lang="pt-BR" data-type="software" data-radius="soft" data-buttons="pill" data-motion>
+<html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Duelo de Rotas: quebra-cabeça de rotas para jogar no navegador</title>
-<meta name="description" content="Trace a rota de um caminhão por cidades brasileiras e dispute a corrida contra seis algoritmos de roteirização. Grátis, sem instalar.">
+<title>Duelo de Rotas</title>
+<meta name="description" content="Monte a rota, dispute com seis rivais e descubra onde ganhar tempo. Jogue 18 fases, o desafio diário ou dois treinos livres.">
+<meta name="theme-color" content="#191a1c">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Duelo de Rotas: quebra-cabeça de rotas para jogar no navegador">
-<meta property="og:description" content="Você contra seis algoritmos de roteirização, em 18 fases com rodovia, serra e trânsito.">
-<meta property="og:image" content="share.jpg">
-<meta name="twitter:card" content="summary_large_image">
+<meta property="og:title" content="Duelo de Rotas">
+<meta property="og:description" content="O quebra-cabeça de rotas. Trace, dispute e compare.">
+<meta property="og:image" content="https://duelo-de-rotas.netlify.app/share.jpg">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<meta name="theme-color" content="#111111">
-<!-- <link rel="canonical" href="https://[domínio do jogo]/"> -->
-<meta name="site-kind" content="gaming">
-<meta name="page-type" content="software">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/system.css">
-<link rel="stylesheet" href="assets/ui/cards.css">
-<link rel="stylesheet" href="assets/motion/motion.css">
-<link rel="stylesheet" href="assets/backgrounds/backgrounds.css">
-<link rel="stylesheet" href="assets/layout/layout.css">
-<link rel="stylesheet" href="assets/icons/icon.css">
-<style>
-:root {
-  --p-bg: #111111; --p-surface: #1c1c1c; --p-ink: #f2f2f2; --p-muted: #8f8f8f;
-  --p-accent: #a08672; --p-accent-ink: #111111; --p-action: #a08672; --p-action-ink: #111111;
-  --p-inv-bg: #f2f2f2; --p-inv-surface: #e0e0e0; --p-inv-ink: #111111; --p-inv-muted: #5c5c5c;
-  --p-inv-accent: #a08672; --p-inv-accent-ink: #111111; --p-inv-action: #a08672; --p-inv-action-ink: #111111;
-  --font-display: "Epilogue", system-ui, sans-serif;
-  --font-text: "Epilogue", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  --display-weight: 400;
-  --display-tracking: -0.035em;
-  --display-tracking-xl: -0.045em;
-  --ly-scale: 0.97;
-}
-</style>
-<link rel="stylesheet" href="assets/moments/counter-rolls/moment.css">
-<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
-<script src="assets/backgrounds/backgrounds.js"></script>
-<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
-<link rel="modulepreload" href="assets/moments/moments.js">
-<link rel="modulepreload" href="assets/moments/lib.js">
-<link rel="modulepreload" href="assets/moments/counter-rolls/moment.js">
-<!-- CSS da página: a captura do jogo, os números e a escada dos rivais -->
-<style>
-  .shot { position: relative; display: block; overflow: hidden; border-radius: var(--r-lg); background: var(--surface); }
-  .shot img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .6s var(--ease); }
-  a.shot:hover img { transform: scale(1.02); }
-  .shot--wide { height: min(520px, 54vh); margin-top: var(--head-gap); }
-  .numeros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gutter); margin-top: var(--s-7); }
-  .numeros p { margin: 0; }
-  .numeros .t-stat { font-family: var(--font-mono); font-weight: 400; }
-  .escada { list-style: none; margin: 0; padding: 0; display: grid; }
-  .escada li { display: grid; grid-template-columns: 9rem minmax(0, 1fr) 4.5rem; grid-template-areas: "n bar g" "t bar g"; column-gap: var(--s-5); align-items: center; padding: var(--s-4) 0; border-top: 1px solid var(--line); }
-  .escada li:last-child { border-bottom: 1px solid var(--line); }
-  .escada b { grid-area: n; font: var(--display-weight) var(--t-h3)/1.1 var(--font-display); letter-spacing: var(--display-tracking); }
-  .escada span { grid-area: t; font: 400 12px/1.4 var(--font-mono); color: var(--muted); }
-  .escada i { grid-area: bar; height: 2px; background: var(--line); position: relative; }
-  .escada i::after { content: ""; position: absolute; left: 0; top: -1px; height: 4px; width: calc(var(--g) * 100%); min-width: 6px; border-radius: 2px; background: var(--accent); }
-  .escada em { grid-area: g; font: 400 15px/1 var(--font-mono); font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
-  .escada li:last-child em, .escada li:last-child b { color: var(--accent); }
-  .close__word { font-size: clamp(36px, 12.2vw, 176px); line-height: 1.12; white-space: nowrap; overflow: visible; padding-bottom: .06em; }
-  @media (max-width: 1023px) { .shot--wide { height: auto; aspect-ratio: 16 / 10; } .escada { margin-top: var(--s-7); } }
-  @media (max-width: 639px) { .numeros { grid-template-columns: 1fr; gap: var(--s-5); } .escada li { grid-template-columns: minmax(0, 1fr) 4rem; grid-template-areas: "n g" "t g" "bar bar"; row-gap: var(--s-2); } .close__word { font-size: 12.2vw; } }
-  @media (max-width: 359px) { .nav:not(.is-open) .nav__actions { display: none; } }
-</style>
+<link rel="stylesheet" href="assets/home.css?v=3">
+<script defer src="game/engine.js?v=15"></script>
+<script defer src="game/piloto.js?v=7"></script>
+<script defer src="game/home.js?v=3"></script>
+<link rel="stylesheet" href="assets/interacoes.css?v=1">
 </head>
 <body>
-<!-- type: software (site-kind gaming)
-     deal: hero product (a arte do jogo no palco), nav nav-centre, close close-word, footer footer-statement (ground sage), rhythm space, buttons pill, mark stack
-     palette forest-pale-lime: o verde escuro das placas de rodovia com o amarelo-lima das faixas refletivas. type sora (Sora / Figtree + Martian Mono), radius soft
-     moments: counter-rolls em #rivais
-     arte: capturas do próprio jogo (img/cena-N.jpg), refeitas com tools/capturas.sh -->
-<header class="nav nav--centre">
-  <div class="wrap nav__bar">
-    <a class="skip-link" href="#top">Ir para o conteúdo</a>
-    <a class="nav__logo" href="#top"><span class="mark" data-mark="stack" aria-hidden="true"></span>Duelo de Rotas</a>
-    <div class="nav__actions">
-      <a class="btn btn--primary" href="jogar.html">Jogar</a>
-    </div>
-  </div>
+<a class="pular" href="#conteudo">Ir para o conteúdo</a>
+<header class="cabeca largura">
+  <a href="./" class="marca"><img src="favicon.svg" alt="" width="29" height="29">Duelo de Rotas</a>
+  <nav aria-label="Navegação"><a href="#treinos">Treinos</a><a href="criar.html">Criar rota</a></nav>
 </header>
-
-<main id="top">
-  <section class="hero hero--photo" data-enter data-calm="left" data-box="none" aria-labelledby="hero-h">
-    <video class="hero__bg" src="img/abertura.mp4?v=2" poster="img/abertura.jpg?v=2" autoplay muted loop playsinline preload="metadata" aria-hidden="true" style="--ly-pos: 70% 50%; --ly-pos-phone: 72% 50%"></video>
-    <div class="wrap"><div class="hero-text">
-      <div class="hero__text">
-        <h1 id="hero-h">Duelo de Rotas</h1>
-        <p class="hero__lead">Organize as entregas e chegue antes do rival.</p>
-        <div class="btn-row"><a class="btn btn--primary" href="jogar.html">Jogar</a><a class="btn btn--secondary" href="jogar.html?dia=1">Desafio diário</a></div>
+<main id="conteudo" class="largura">
+  <section class="abertura" aria-labelledby="titulo">
+    <div class="abertura-texto">
+      <h1 id="titulo">Duelo de Rotas</h1>
+      <p>Escolha a ordem das paradas. Chegue antes do rival.</p>
+      <div class="acoes-home"><a class="botao forte" href="jogar.html">Jogar campanha <span aria-hidden="true">↗</span></a><a class="botao" href="jogar.html?dia=1">Desafio diário</a></div>
+      <p class="medida">18 fases <span>·</span> 6 rivais</p>
+    </div>
+    <figure class="figura" aria-label="Treino de serra">
+      <div class="figura-topo"><span>Sul / Brasil</span><span>Escolha um destino</span></div>
+      <div id="mapaHome" role="group" aria-label="Compare trechos saindo de Curitiba">
+        <svg viewBox="0 0 760 550" aria-hidden="true">
+          <defs>
+            <pattern id="pontos" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="7" cy="7" r=".94" fill="#a9c9d1"/></pattern>
+            <radialGradient id="luz"><stop stop-color="white"/><stop offset=".7" stop-color="white" stop-opacity=".65"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
+            <mask id="borda"><rect width="760" height="550" fill="url(#luz)"/></mask>
+            <linearGradient id="fio" x2="0.12" y2="1"><stop stop-color="#c6d4d4"/><stop offset="1" stop-color="#565c61"/></linearGradient>
+          </defs>
+          <rect width="760" height="550" fill="url(#pontos)" mask="url(#borda)" opacity=".42"/>
+          <g id="relevo"></g>
+          <path id="linha" fill="none" stroke="#e2f3a2" stroke-width="2.6" stroke-linecap="round" pathLength="1"/>
+          <g transform="translate(525 245)" fill="#ffad92">
+            <ellipse rx="6" ry="2"/><path d="M0 0V-66" stroke="#ffad92" stroke-width="2"/>
+            <circle cy="-66" r="4"/><path d="M2 -65h118l-12 15 12 15H2Z"/>
+            <text x="13" y="-44" fill="#191a1c" font-size="17" font-weight="600">Serra ×1,9</text>
+          </g>
+        </svg>
       </div>
-    </div></div>
+      <figcaption>
+        <div aria-live="polite"><strong id="duracao"></strong><span id="custo"></span></div>
+        <a href="jogar.html?treino=serra">Treinar na serra <span aria-hidden="true">↗</span></a>
+      </figcaption>
+    </figure>
   </section>
-
-  <section class="section" id="jogo" aria-labelledby="jogo-h">
-    <div class="wrap">
-      <div class="section-head section-head--split">
-        <h2 id="jogo-h">Planeje sua rota</h2>
-        <a class="btn btn--secondary" href="jogar.html?fase=1">Testar a fase 1</a>
-      </div>
-      <a class="shot shot--wide" href="jogar.html?fase=1"><img src="img/cena-3.jpg" alt="Corrida no interior paulista: o caminhão do jogador e o do rival seguem rotas diferentes entre uma serra e uma cidade com trânsito" loading="lazy" width="2560" height="1600"></a>
-      <div class="numeros" data-moment="counter-rolls">
-        <div><p class="t-stat">18</p><p class="t-small muted">fases em 6 mundos</p></div>
-        <div><p class="t-stat">87</p><p class="t-small muted">cidades brasileiras</p></div>
-        <div><p class="t-stat">239 milhões</p><p class="t-small muted">de rotas possíveis na fase 18</p></div>
-      </div>
+  <section id="treinos" class="treinos" aria-labelledby="treinos-t">
+    <h2 id="treinos-t">Explore</h2>
+    <div class="treinos-grade">
+      <article><svg aria-hidden="true" viewBox="0 0 62 46"><path d="M8 30 23 7 54 15 45 38Z"/><circle cx="23" cy="7" r="4"/><circle cx="54" cy="15" r="4"/><circle cx="45" cy="38" r="4"/><rect x="4" y="26" width="8" height="8"/></svg><span class="medida">03 PARADAS</span><h3>Caixeiro viajante</h3><p>Visite três cidades e volte pelo menor caminho.</p><a href="jogar.html?treino=caixeiro">Resolver <span aria-hidden="true">↗</span></a></article>
+      <article><svg aria-hidden="true" viewBox="0 0 62 46"><path d="M4 34Q8 18 27 7T57 31Q46 44 19 40T4 34Z M12 31Q16 16 30 12T50 29Q40 39 24 35T12 31Z M21 28Q22 19 31 18T42 26Q33 34 21 28Z"/></svg><span class="medida">05 PARADAS</span><h3>Treino de serra</h3><p>Cruzar ou contornar a serra?</p><a href="jogar.html?treino=serra">Ver a serra <span aria-hidden="true">↗</span></a></article>
+      <article><svg aria-hidden="true" viewBox="0 0 62 46"><path d="m6 10 16-6 18 7 16-6v30l-16 6-18-7-16 6zM22 4v30M40 11v30"/><path d="M12 26C28 5 33 39 50 17" stroke-dasharray="3 4"/></svg><span class="medida">MAPA REAL</span><h3>Criar rota</h3><p>Planeje e leve ao Maps ou Waze.</p><a href="criar.html">Abrir criador <span aria-hidden="true">↗</span></a></article>
     </div>
   </section>
-
-  <section class="section" id="rivais" aria-labelledby="rivais-h">
-    <div class="wrap grid grid--middle">
-      <div class="span-5">
-        <h2 id="rivais-h">Seis rivais</h2>
-        <p class="t-lead">Diferença média para a melhor rota em testes com 12 paradas.</p>
-      </div>
-      <ol class="escada span-7" aria-label="Rivais e a distância média para a melhor rota">
-        <li style="--g: 1"><b>Ligeiro</b><span>vizinho mais próximo</span><i></i><em>+12%</em></li>
-        <li style="--g: .55"><b>Arquiteto</b><span>inserção mais barata</span><i></i><em>+6,7%</em></li>
-        <li style="--g: .12"><b>Revisor</b><span>2-opt</span><i></i><em>+0,6%</em></li>
-        <li style="--g: .06"><b>Lapidador</b><span>2-opt e Or-opt</span><i></i><em>+0,2%</em></li>
-        <li style="--g: .025"><b>Veterano</b><span>têmpera simulada</span><i></i><em>≈ 0%</em></li>
-        <li style="--g: 0"><b>Exato</b><span>Held-Karp</span><i></i><em>0%</em></li>
-      </ol>
-    </div>
-  </section>
+  <details class="regras">
+    <summary>Como funciona a campanha</summary>
+    <p>Ganhe um selo para abrir a fase seguinte. Cada mundo acrescenta uma regra. Depois da corrida, reveja as escolhas do rival e teste outra rota.</p>
+  </details>
 </main>
-
-<footer class="footer closing footer--statement" id="contact" aria-labelledby="close-h">
-  <div class="wrap">
-    <div class="closing__cta close--word">
-      <div class="section-head--split">
-        <div><h2 id="close-h">Quatro paradas. Um rival.</h2></div>
-        <a class="btn btn--primary" href="jogar.html">Jogar<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
-      </div>
-      <p class="close__word" aria-hidden="true">Duelo de Rotas</p>
-    </div>
-    <div class="closing__links">
-      <div class="grid">
-        <div class="span-6 stack-4">
-          <p class="footer__lede">Quebra-cabeça de rotas para jogar no navegador.</p>
-        </div>
-        <div class="span-3 start-7 footer__col"><h3>Jogo</h3><ul><li><a href="#jogo">Como jogar</a></li><li><a href="#rivais">Rivais</a></li></ul></div>
-        <div class="span-3 footer__col"><h3>Jogar</h3><ul><li><a href="jogar.html?fase=1">Fase 1</a></li><li><a href="jogar.html?dia=1">Desafio do dia</a></li><li><a href="criar.html">Criar uma rota</a></li></ul></div>
-      </div>
-      <div class="footer__legal">
-        <span>&copy; 2026 Duelo de Rotas</span>
-        <span>Tempos estimados: linha reta × 1,25, a 70 km/h</span>
-      </div>
-    </div>
-  </div>
-</footer>
-
-<script>/* com movimento reduzido, a abertura fica parada no primeiro quadro */ if (matchMedia('(prefers-reduced-motion: reduce)').matches) { const v = document.querySelector('.hero__bg'); v.removeAttribute('autoplay'); v.pause(); }</script>
-<script type="module" src="assets/system.js"></script>
-<script type="module" src="assets/motion/motion.js"></script>
-<script type="module" src="assets/layout/layout.js"></script>
+<footer class="largura rodape"><a href="./">Duelo de Rotas</a><span>Campanha com tempos simulados</span></footer>
 </body>
 </html>

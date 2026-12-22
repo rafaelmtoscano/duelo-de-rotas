@@ -2,6 +2,8 @@
 
 Um jogo de navegador sobre decisões de roteirização: planeje a ordem das entregas, dispute com algoritmos e descubra onde sua rota pode melhorar. O projeto também inclui um criador de roteiros para organizar paradas reais e levar o planejamento para o Google Maps ou o Waze.
 
+[Jogar](https://duelo-de-rotas.netlify.app/) · [Caixeiro viajante](https://duelo-de-rotas.netlify.app/jogar?treino=caixeiro) · [Serra](https://duelo-de-rotas.netlify.app/jogar?treino=serra) · [Revisão de UX](docs/revisao-ui.md)
+
 ## Comece por aqui
 
 É um site estático: não precisa instalar pacotes nem executar uma etapa de build. Para desenvolver, tenha Python 3 e Node.js disponíveis.
@@ -15,6 +17,10 @@ Acesse [localhost:8766](http://localhost:8766). A página inicial fica em `index
 ## O jogo
 
 - São 18 fases em seis mundos, com rodovias, serra, trânsito e entregas urgentes simulados, além de um desafio diário.
+- Um selo na fase anterior libera a próxima. Os dois treinos são livres e não alteram a campanha ou a sequência diária.
+- O mapa da home é esquemático. Escolha uma cidade para conferir o tempo simulado saindo de Curitiba. A bandeira indica o multiplicador aplicado apenas à parte do percurso dentro da serra.
+- A chegada mantém a geografia do tabuleiro. “Ver por tempo” distribui as paradas pela fração de tempo acumulado de cada volta.
+- As animações respeitam a preferência de movimento reduzido. O áudio é opcional e responde apenas a interações.
 - Planeje a sequência das cidades e compare sua viagem com rivais que usam estratégias diferentes, do vizinho mais próximo até uma busca exata.
 - O replay apresenta os passos dos algoritmos; a análise mostra possíveis trocas. Dicas consideram as escolhas já feitas e limitam os selos da tentativa.
 - Fases concluídas, configurações de som e sequência diária ficam no armazenamento local do navegador.
@@ -32,6 +38,7 @@ O Google Maps recebe a rota em partes para preservar a ordem em dispositivos mó
 ## Testes
 
 ```sh
+node game/piloto.test.js
 node game/engine.test.js
 node game/routing.test.js
 node planner/core.test.js
@@ -48,7 +55,7 @@ criar.html             Editor de roteiros
 game/                  Motor, interface, estilos e testes do jogo
 planner/               Editor, exportações, configuração, testes e Leaflet
 assets/                Componentes, estilos e recursos visuais compartilhados
-img/                   Imagens e vídeo usados no site
+img/                   Imagens e vídeo da interface anterior
 favicon.svg, share.jpg Identidade visual e imagem de compartilhamento
 tools/                 Scripts auxiliares de desenvolvimento
 docs/                  Plano e capturas de análise do projeto
@@ -58,6 +65,6 @@ docs/                  Plano e capturas de análise do projeto
 
 ## Publicação
 
-Qualquer hospedagem de arquivos estáticos pode servir a pasta do projeto. Antes de publicar o site, revise a configuração dos provedores em `planner/config.json`, as políticas de uso e o endereço canônico comentado em `index.html`. Criar um repositório no GitHub não publica o site automaticamente.
+Qualquer hospedagem de arquivos estáticos pode servir a pasta do projeto. Antes de publicar o site, revise a configuração dos provedores em `planner/config.json`, as políticas de uso e o endereço de compartilhamento em `index.html`. Criar um repositório no GitHub não publica o site automaticamente.
 
 O Leaflet é distribuído com sua licença em `planner/vendor/LEAFLET-LICENSE`. Os demais recursos de terceiros devem ser avaliados conforme suas respectivas licenças antes de redistribuição pública.

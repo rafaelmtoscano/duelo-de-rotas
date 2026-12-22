@@ -31,3 +31,17 @@ assert.equal(efeitoTrecho(fase, 0, 1), 0);
 const curvas = contornosSerra(16);
 assert(curvas.length >= 5 && curvas.every(curva => curva.length > 20));
 assert(curvas.flat().every(([x, y]) => Math.hypot(x, y) <= 1));
+
+const { criarTreino, faseLiberada } = require('./piloto.js');
+const treino = criarTreino(D, 'caixeiro');
+assert.equal(treino.paradas, 3);
+assert.equal(treino.zonas.length, 0);
+assert(treino.rivalKm > treino.melhorKm);
+const treinoSerra = criarTreino(D, 'serra');
+assert.equal(treinoSerra.zonas[0].tipo, 'serra');
+assert.equal(treinoSerra.id, 'treino-serra');
+assert.equal(criarTreino(D, 'fase-7'), null);
+assert(faseLiberada(0, {}));
+assert(!faseLiberada(6, {}));
+assert(!faseLiberada(1, { 'treino-serra': 3 }));
+assert(faseLiberada(1, { '1': 1 }));

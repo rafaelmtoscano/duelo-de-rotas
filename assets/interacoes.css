@@ -1,0 +1,42 @@
+/* A mesma resposta ao toque, ao foco e à navegação nas três telas. */
+:root { --curva: cubic-bezier(.22,.82,.24,1); }
+@keyframes surgir { from { opacity: 0; translate: 0 10px; } }
+@keyframes acender { from { opacity: .2; } }
+@keyframes pulso { 40% { scale: 1 1.55; } }
+@keyframes expandir { from { scale: .55; opacity: .2; } }
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  ::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 220ms; }
+  .marca { view-transition-name: marca; }
+  html, .pl-painel { scroll-behavior: smooth; }
+  .abertura-texto > *, .figura, .passo, .replay-painel, .duelo-ao-vivo, .analise,
+  .regras[open] p, .mais[open] > :not(summary), #fases .folha__in, .simulacao, .ganho {
+    animation: surgir .38s var(--curva) backwards;
+  }
+  .abertura-texto > :nth-child(2), .passo:nth-child(2) { animation-delay: 50ms; }
+  .abertura-texto > :nth-child(3), .passo:nth-child(3) { animation-delay: 95ms; }
+  .abertura-texto > :nth-child(4) { animation-delay: 130ms; }
+  .pino::after, .som-piloto, .treinos article, .treinos svg, .botao, .icone, .marca, .texto-acao,
+  .cabeca a, .res__mais button, .alternativa, .mais summary, .lista-links a, .botao span, figcaption a span {
+    transition: color .18s, background-color .18s, border-color .2s, scale .16s var(--curva),
+      translate .22s var(--curva), box-shadow .32s var(--curva);
+  }
+  .pino[aria-pressed=true]::after, #largada:enabled, .parada.nova .parada__n { animation: expandir .29s var(--curva); }
+  .som-piloto[aria-pressed=true] i { animation: pulso .34s ease; }
+  .ondas i:nth-child(even) { animation-delay: 90ms; }
+  .som-piloto:active, .botao:active, .icone:active, .texto-acao:active, .tile:enabled:active { scale: .965; }
+  #fases .grade, .placar, .resultado-legenda, #mapa { animation: acender .32s ease-out; }
+  .passo:target { animation: realcar 1s ease-out; }
+}
+@keyframes realcar { from { border-color: var(--accent); } }
+@media (hover:hover) and (prefers-reduced-motion: no-preference) {
+  .botao:hover span, figcaption a:hover span { translate: 2px -2px; }
+  .treinos article:hover svg { translate: 0 -3px; scale: 1.08; }
+  .pino:hover::after { box-shadow: 0 0 0 9px #e2f3a220; }
+  .som-piloto:hover { border-color: var(--accent); }
+  .texto-acao:hover, .res__mais button:hover { translate: 0 -1px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html, .pl-painel { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

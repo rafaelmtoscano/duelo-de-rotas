@@ -28,16 +28,27 @@
     return { estado, margem };
   }
 
+  const faseLiberada = (indice, selos) => indice === 0 || (selos[String(indice)] || 0) >= 1;
+
+  function criarTreino(motor, tipo) {
+    if (tipo === 'serra') return { ...motor.fase(6), titulo: 'Treino de serra', id: 'treino-serra', treino: tipo };
+    if (tipo !== 'caixeiro') return null;
+    return {
+      ...motor.montar({ regiao: 'sp', paradas: 3, rival: 'ligeiro', seed: 8, folga: .35, o: {} }),
+      titulo: 'Caixeiro viajante', id: 'treino-caixeiro', treino: tipo,
+    };
+  }
+
   const efeitoTrecho = (fase, a, b) => fase.D[a][b] - fase.K[a][b];
 
   function contornosSerra(niveis) {
     return Array.from({ length: niveis }, (_, i) => {
-      const nivel = i / niveis, escala = 1 - .92 * nivel;
-      return Array.from({ length: 57 }, (_, j) => {
-        const a = j * Math.PI / 28;
-        const irregular = .85 + .065 * Math.sin(3 * a + nivel) + .047 * Math.cos(5 * a - nivel * 2);
-        return [Math.cos(a) * irregular * escala - .14 * nivel,
-          Math.sin(a) * irregular * escala * (.96 - nivel * .18) - .34 * nivel];
+      const nivel = i / niveis, escala = 1 - .96 * nivel;
+      return Array.from({ length: 113 }, (_, j) => {
+        const a = j * Math.PI / 56;
+        const irregular = .87 + .065 * Math.sin(3 * a + nivel) + .04 * Math.cos(5 * a - nivel * 2) + .023 * Math.sin(9 * a + nivel * 3);
+        return [Math.cos(a) * irregular * escala + .10 * nivel,
+          Math.sin(a) * irregular * escala * (.79 - nivel * .19) - .89 * nivel];
       });
     });
   }
@@ -161,11 +172,11 @@
     ctx.font = '500 10px "JetBrains Mono", monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('VOLTA À BASE', 0, -2);
+    ctx.fillText('TEMPO ACUMULADO', 0, -2);
     ctx.restore();
   }
 
-  const piloto = { primeiraDiferenca, simularEscolha, comporRota, resultado, efeitoTrecho, contornosSerra, criarSons, desenharComposicao };
+  const piloto = { primeiraDiferenca, simularEscolha, comporRota, resultado, faseLiberada, criarTreino, efeitoTrecho, contornosSerra, criarSons, desenharComposicao };
   if (typeof module !== 'undefined' && module.exports) module.exports = piloto;
   else root.PilotoRotas = piloto;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

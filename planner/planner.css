@@ -82,7 +82,12 @@ body.criador { margin: 0; background: var(--bg); color: var(--ink); font-family:
 .pl-mapa { background: #161616; }
 .leaflet-tile-pane { filter: grayscale(1) invert(1) brightness(.82) contrast(.92); }
 .leaflet-container .leaflet-control-attribution { background: #111c; color: #9a9a9a; }
-.leaflet-container .leaflet-control-attribution a { color: #d1a984; }
+.leaflet-container .leaflet-control-attribution a { color: #e2f3a2; }
 .leaflet-bar a { background: #1c1c1c; color: #f2f2f2; border-color: #2a2a2a; }
 .passo { border-color: color-mix(in oklab, var(--ink) 8%, transparent); border-radius: 20px; }
 .pl-painel { background: var(--bg); }
+
+.pl-titulo { display:flex; justify-content:space-between; gap:12px; align-items:baseline; }
+.pl-titulo .texto-acao { display:inline-flex; align-items:center; white-space:nowrap; }
+#exportar { scroll-margin-top: 76px; }
+.parada:first-child .parada__n, .route-marker.origem { border-radius: 5px; }

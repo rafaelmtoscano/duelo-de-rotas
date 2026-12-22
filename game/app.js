@@ -6,13 +6,12 @@
   const estilo = getComputedStyle(document.body), cor = nome => estilo.getPropertyValue(nome).trim();
   const [BG, INK, ACC, MUT] = ['--p-bg', '--p-ink', '--p-accent', '--p-muted'].map(cor);
   const cores = { texto: INK, jogador: ACC, rival: cor('--rota-rival'), malha: cor('--rota-malha'), simulacao: cor('--rota-relevo') };
-  const contornos = P1.contornosSerra(16);
-  let gesto, fimEm = 0, simulacao = null;
+  const contornos = P1.contornosSerra(20);
+  let gesto, fimEm = 0, simulacao = null, resultadoPorTempo = false;
   const sons = P1.criarSons();
   const tocar = acao => { if (save.som && !ARTE) sons.tocar(acao); };
   const params = new URLSearchParams(location.search), ARTE = +params.get('arte') || 0; // ?arte=N congela uma cena para as capturas do site
-  const previa = document.querySelector('meta[name="duelo-previa"]')?.content === '1';
-  const chaveSave = previa ? 'duelo.previa.v1' : 'duelo.v2';
+  const chaveSave = 'duelo.v2';
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const movimento = matchMedia('(prefers-reduced-motion: reduce)');
   let parado = movimento.matches;
@@ -20,6 +19,11 @@
     parado = movimento.matches;
     if (parado && modo === 'corrida') terminar();
   });
+  function realcar(elemento) {
+    if (parado || ARTE || !elemento.animate) return;
+    elemento.animate([{opacity:.45, translate:'0 5px'}, {opacity:1, translate:'none'}],
+      {duration:250, easing:'cubic-bezier(.22,.82,.24,1)'});
+  }
   const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const hoje = () => iso(new Date()), ontem = () => iso(new Date(Date.now() - 864e5));
   // o custo de uma rota é tempo de viagem: "31 h 20", "45 min"
@@ -29,7 +33,7 @@
   try { save = Object.assign(save, JSON.parse(localStorage.getItem(chaveSave))); } catch (e) { /* sem armazenamento: joga sem guardar */ }
   const gravar = () => { try { localStorage.setItem(chaveSave, JSON.stringify(save)); } catch (e) { /* idem */ } };
   const FASES = D.FASES.map((_, i) => D.fase(i));
-  const liberada = i => previa || i === 0 || (save.e[String(i)] || 0) >= 1;
+  const liberada = i => P1.faseLiberada(i, save.e);
   // patentes: a soma dos selos da campanha
   const PATENTES = [[0, 'Ajudante'], [8, 'Motorista'], [18, 'Carreteiro'], [30, 'Roteirista'], [44, 'Mestre das rotas']];
   const RAIO = matchMedia('(pointer: coarse)').matches ? 38 : 30; // alcance do toque em volta de uma cidade
@@ -42,9 +46,11 @@
   // ---------- estado ----------
   function carregar(f) {
     F = f;
+    resultadoPorTempo = false;
     rota = []; res = null; quadros = null; gesto = null; simulacao = null; hover = 0;
     modo = 'plano'; usouDica = false; dicaAlvo = 0; aviso = ''; an = null;
     $('resultado').hidden = true; $('fases').hidden = true; hud();
+    realcar($('faseTxt'));
   }
   const fechada = () => rota.length === F.paradas;
   function rodado() { let s = 0; rota.forEach((c, i) => { s += F.D[i ? rota[i - 1] : 0][c]; }); return fechada() ? s + F.D[rota[rota.length - 1]][0] : s; }
@@ -53,6 +59,7 @@
     gesto = { tipo: 'entrada', inicio: performance.now(), cidade: i };
     tocar('parada');
     rota.push(i); hover = 0; dicaAlvo = 0; aviso = ''; hud();
+    realcar($('contagemParadas')); realcar($('previewTrecho'));
   }
   function largar() {
     if (!fechada() || modo !== 'plano') return;
@@ -71,7 +78,7 @@
       aviso = `${F.pts[dicaAlvo][0]} · ${tm(melhor.custo)} no total · até 2 selos.`;
     } catch (e) { aviso = 'Urgência fora do limite. Desfaça uma parada.'; }
     tocar('controle');
-    hud();
+    hud(); realcar($('dica'));
   }
 
   function terminar(interacao = false) {
@@ -80,7 +87,7 @@
     const st = Math.min(D.estrelas(seu, F, rota), usouDica ? 2 : 3);
     const naMelhor = D.noPrazo(seu, F, rota) && seu <= F.melhorKm * 1.005;
     res = { seu, st }; modo = 'fim'; fimEm = performance.now();
-    if (!ARTE) {
+    if (!ARTE && !F.treino) {
       if (st > (save.e[F.id] || 0)) save.e[F.id] = st;
       if (F.data && st >= 1 && save.dia.ult !== F.data) {
         save.dia = { ult: F.data, seq: save.dia.ult === ontem() ? save.dia.seq + 1 : 1 };
@@ -94,6 +101,8 @@
       urgencia: 'Urgência atrasada', prazo: 'Prazo excedido',
     };
     $('resultado').dataset.estado = estado;
+    resultadoPorTempo = false;
+    $('modoResultado').textContent = 'Ver por tempo';
     $('legendaRivalNome').textContent = r;
     $('selos').innerHTML = [1, 2, 3].map(n => `<i class="${n <= st ? 'on' : ''}"></i>`).join('');
     $('selos').setAttribute('aria-label', `${st} de 3 selos`);
@@ -104,6 +113,10 @@
     const notas = [];
     if (estado === 'urgencia') notas.push(`${F.pts[urg.i][0]} até a ${urg.ate}ª parada`);
     if (estado === 'prazo') notas.push(`Limite: ${tm(F.tanque)}`);
+    if (F.treino) {
+      const excesso = Math.max(0, seu - F.melhorKm);
+      notas.push(Math.abs(excesso) < 1e-6 ? 'Menor rota encontrada' : `${tm(excesso)} acima da melhor rota`);
+    }
     if (usouDica) notas.push('Com ajuda');
     if (patente(selosTotal()) !== patente(antes)) notas.push(`Nova patente: ${patente(selosTotal())}`);
     if (F.data && save.dia.seq > 1) notas.push(`${save.dia.seq} dias seguidos`);
@@ -115,8 +128,9 @@
     $('resAcoes').innerHTML = '<button class="btn btn--primary" data-a="replay" type="button">Rever duelo</button>' +
       (prox ? `<button class="btn btn--secondary" data-a="prox" type="button">Fase ${i + 2}</button>` :
         '<button class="btn btn--secondary" data-a="de-novo" type="button">Tentar de novo</button>');
-    $('resMais').innerHTML = (prox ? '<button data-a="de-novo" type="button">Tentar de novo</button>' : '') +
-      (naMelhor ? '' : '<button data-a="analise" type="button">Analisar</button>') +
+    $('resMais').innerHTML = (F.treino ? '<button data-a="campanha" type="button">Jogar campanha</button>' : '') +
+      (prox ? '<button data-a="de-novo" type="button">Tentar de novo</button>' : '') +
+      (naMelhor ? '' : '<button data-a="editar" type="button">Ajustar rota</button><button data-a="analise" type="button">Analisar</button>') +
       (F.data ? '<button data-a="copiar" type="button">Copiar resultado</button>' : '') +
       '<button data-a="exportar" type="button">Levar ao criador</button>';
     if (interacao) tocar('chegada');
@@ -167,6 +181,8 @@
   }
   function atualizarReplay() {
     const f = quadros[replayIndice];
+    agendar();
+    realcar($('replayTitulo')); realcar($('replayTexto'));
     $('replayEtapa').textContent = `Passo ${replayIndice + 1} de ${quadros.length}`;
     $('replayTitulo').textContent = f.titulo; $('replayTexto').textContent = f.txt;
     $('replayDetalhe').textContent = f.detalhe || '';
@@ -233,9 +249,12 @@
     const kmr = rodado(), urg = F.urgente, plano = modo === 'plano';
     const fechou = fechada(), volta = rota.length && !fechou ? kmr + F.D[rota.at(-1)][0] : kmr;
     const tarde = volta > F.tanque + 1e-6, urgTarde = !D.valida(rota, urg);
+    agendar();
     document.body.dataset.modo = modo;
     $('faseTxt').innerHTML = `${F.data ? 'Desafio diário' : F.titulo}<span class="so-largo"> / ${F.regiaoNome}</span>`;
-    $('infoFase').textContent = `${F.rivalNome} · ${F.mundoNome}`;
+    $('infoFase').textContent = F.treino ? 'Treino livre' : `${F.rivalNome} · ${F.mundoNome}`;
+    $('terrenoLegenda').hidden = !F.zonas.length || modo === 'fim';
+    $('terrenoLegenda').textContent = F.zonas.map(z => z.nome + ' ×' + String(z.f).replace('.', ',')).join(' · ');
     $('dueloAoVivo').hidden = modo !== 'corrida';
     $('corridaRivalNome').textContent = F.rivalNome;
     $('ordemRota').hidden = !plano;
@@ -255,7 +274,8 @@
       || (urgTarde ? 'Urgência atrasada.'
         : tarde ? 'Volta acima do prazo.'
         : fechou ? `${tm(Math.max(0, F.tanque - kmr))} de folga.`
-        : !rota.length ? 'Escolha as paradas. Volte à base.' : '');
+        : !rota.length ? F.treino === 'serra' ? 'Escolha Pelotas para ver o custo da serra.'
+          : 'Escolha as paradas. Volte à base.' : '');
     $('regraUrgente').hidden = !plano || !urg || rota.includes(urg.i) || urgTarde;
     if (!$('regraUrgente').hidden) $('regraUrgente').textContent = `Urgente · ${F.pts[urg.i][0]} até a ${urg.ate}ª`;
     $('chips').innerHTML = plano ? F.pts.map((p, i) => i && !rota.includes(i)
@@ -264,6 +284,7 @@
     $('previewTrecho').textContent = plano && rota.length ? resumoTrecho(rota.at(-2) || 0, rota.at(-1)) : '';
     $('desfazer').disabled = !rota.length;
     $('pedir').textContent = fechou ? 'Analisar' : 'Dica';
+    $('pedir').setAttribute('aria-label', $('pedir').textContent);
     $('largada').disabled = !fechou;
     $('pedir').classList.toggle('analisar-rota', fechada());
     document.querySelector('.acoes').hidden = !plano;
@@ -281,9 +302,11 @@
     const d = D.diario(hoje()), [a, m, dd] = d.data.split('-'), selos = n => `<span class="tile__s">${[1, 2, 3].map(k => `<i class="${k <= n ? 'on' : ''}"></i>`).join('')}</span>`, tot = selosTotal();
     let h = `<p class="resumo"><b>${patente(tot)}</b> · ${tot} de ${FASES.length * 3} selos</p>`
       + `<button class="tile tile--dia" data-dia type="button"><b>Desafio diário</b><small>${dd}/${m}/${a} · ${d.mundoNome} · ${d.regiaoNome} · 10 paradas${save.dia.seq > 1 && (save.dia.ult === hoje() || save.dia.ult === ontem()) ? ' · sequência de ' + save.dia.seq + ' dias' : ''}</small>${selos(save.e[d.id] || 0)}</button>`;
+    h += '<button class="tile tile--treino" data-treino="caixeiro" type="button"><b>Caixeiro viajante</b><small>Treino · 3 paradas</small></button>' +
+      '<button class="tile tile--treino" data-treino="serra" type="button"><b>Treino de serra</b><small>Treino · 5 paradas</small></button>';
     D.MUNDOS.forEach((mu, k) => {
       h += `<h3 class="mundo">Mundo ${k + 1} · ${mu.nome}<small>${FASES.reduce((s, f) => s + (f.mundo === k ? save.e[f.id] || 0 : 0), 0)} de 9 selos.</small></h3>`
-        + FASES.map((f, i) => f.mundo !== k ? '' : `<button class="tile" data-i="${i}" type="button"${liberada(i) ? '' : ' disabled'}><b>Fase ${i + 1}</b><small>${f.regiaoNome} · ${f.paradas} paradas · ${f.rivalNome}</small>${selos(save.e[f.id] || 0)}</button>`).join('');
+        + FASES.map((f, i) => f.mundo !== k ? '' : `<button class="tile" data-i="${i}" type="button"${liberada(i) ? '' : ' disabled'}><b>Fase ${i + 1}</b><small>${f.regiaoNome} · ${f.paradas} paradas · ${f.rivalNome}${liberada(i) ? '' : ` · Requer fase ${i}`}</small>${selos(save.e[f.id] || 0)}</button>`).join('');
     });
     $('grade').innerHTML = h; $('fases').hidden = false; hud(); $('grade').querySelector('button').focus();
   }
@@ -293,16 +316,19 @@
     const r = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2); W = r.width; H = r.height;
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const limpa = document.body.classList.contains('arte-limpa'), estreita = W < 760;
+    const limpa = document.body.classList.contains('arte-limpa'), estreita = W <= 760;
     // o mapa ocupa o que sobra entre a barra do prazo e os controles de baixo, medidos na tela
     const top = limpa ? 70 : document.querySelector('.tanque').getBoundingClientRect().bottom + 26, chave = F.id + modo + W + 'x' + H, medido = H - document.querySelector('.base').getBoundingClientRect().top + 26;
     if (chave !== botChave) { botChave = chave; botMax = 0; } botMax = Math.max(botMax, medido); const bot = limpa ? 70 : botMax;
     const la = F.pts.map(p => p[1]), lo = F.pts.map(p => p[2]), la0 = Math.min(...la), la1 = Math.max(...la), lo0 = Math.min(...lo), lo1 = Math.max(...lo);
     const latC = (la0 + la1) / 2, lonC = (lo0 + lo1) / 2, cs = Math.cos(latC * Math.PI / 180);
-    const painel = modo === 'replay' && !estreita ? $('replayPainel').offsetWidth + 40 : 0;
-    const baixo = modo === 'replay'
-      ? estreita ? H - $('replayPainel').getBoundingClientRect().top + 16 : 54 : bot;
-    const margem = estreita ? 40 : 128;
+    const resultado = modo === 'fim' && !$('resultado').hidden;
+    const cartao = resultado ? $('resultado').querySelector('.folha__in').getBoundingClientRect() : null;
+    const painel = estreita ? 0 : resultado ? W - cartao.left + 20
+      : modo === 'replay' ? $('replayPainel').offsetWidth + 40 : 0;
+    const baixo = resultado ? estreita ? H - cartao.top + 18 : 75
+      : modo === 'replay' ? estreita ? H - $('replayPainel').getBoundingClientRect().top + 16 : 54 : bot;
+    const margem = estreita ? 38 : resultado ? 90 : 128;
     const largura = Math.max(W - painel - 2 * margem, 72);
     const altura = Math.max(H - top - baixo, 72);
     V = { bot: baixo, latC, lonC, cs, k: Math.min(largura / ((lo1 - lo0) * cs), altura / (la1 - la0)),
@@ -350,6 +376,7 @@
     return tm(F.D[origem][cidade]) + efeito;
   }
 
+  // O perímetro pontilhado delimita a área de custo do motor.
   function terreno() {
     const esc = V.k / (111.2 * 1.25);
     for (const z of F.zonas) {
@@ -358,19 +385,20 @@
       ctx.translate(x, y);
       ctx.lineWidth = 1;
       if (z.tipo === 'serra') {
-        ctx.fillStyle = '#20272b';
-        ctx.beginPath(); ctx.arc(0, 0, raio, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = cores.simulacao;
-        const salto = raio < 66 ? 2 : 1;
+        const salto = raio < 60 ? 3 : raio < 97 ? 2 : 1;
+        ctx.fillStyle = BG;
         contornos.forEach((curva, i) => {
           if (i % salto) return;
-          ctx.globalAlpha = i % 4 ? .47 : .7;
           ctx.beginPath();
           curva.forEach(([px, py], j) => j ? ctx.lineTo(px * raio, py * raio) : ctx.moveTo(px * raio, py * raio));
-          ctx.closePath(); ctx.stroke();
+          ctx.closePath();
+          ctx.globalAlpha = 1; ctx.fill();
+          ctx.globalAlpha = .37 + i * .017 + (i % 4 ? 0 : .12);
+          ctx.stroke();
         });
-        ctx.globalAlpha = .58;
-        ctx.setLineDash([1, 5]);
+        ctx.globalAlpha = .67;
+        ctx.setLineDash([1.5, 5]);
       } else {
         ctx.strokeStyle = cores.rival;
         ctx.setLineDash([4, 5]);
@@ -395,10 +423,9 @@
   }
   function desenhar(now) {
     ajustar(); ctx.clearRect(0, 0, W, H);
-    if (modo === 'fim' && !$('resultado').hidden) {
+    if (modo === 'fim' && !$('resultado').hidden && resultadoPorTempo) {
       const painel = $('resultado').querySelector('.folha__in').getBoundingClientRect();
-      const estreita = W < 761;
-      $('resultado').toggleAttribute('data-painel-alto', estreita && painel.top < 160);
+      const estreita = W <= 760;
       const area = estreita ? { x: 0, y: 48, largura: W, altura: Math.max(110, painel.top - 55) }
         : { x: 20, y: 0, largura: painel.left - 40, altura: H };
       const entrada = parado ? 1 : clamp((now - fimEm) / 420, 0, 1);
@@ -435,7 +462,13 @@
         const p = clamp((now - gesto.inicio) / 130, 0, 1);
         estrada([gesto.de, gesto.cidade], ACC, 5, F.D[gesto.de][gesto.cidade] * (1 - p), .75);
       }
-      if (hover && !rota.includes(hover)) { const a = P(rota.length ? rota[rota.length - 1] : 0), b = P(hover); ctx.strokeStyle = INK; ctx.globalAlpha = .7; ctx.lineWidth = 2; ctx.setLineDash([2, 7]); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
+      if (hover && !rota.includes(hover)) {
+        const a = P(rota.at(-1) || 0), b = P(hover);
+        ctx.save(); ctx.strokeStyle = INK; ctx.globalAlpha = .78;
+        ctx.lineWidth = 1.5; ctx.setLineDash([6, 7]);
+        if (!parado) ctx.lineDashOffset = -(now / 45) % 13;
+        ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); ctx.restore();
+      }
     } else if (modo === 'corrida') {
       const t = ARTE ? (ARTE === 1 ? .58 : .46) * 6500 : now - t0, fimSeu = Math.min(seu, F.tanque), v = Math.max(fimSeu, F.rivalKm) / 6500;
       const corRival = cores.rival;
@@ -447,7 +480,7 @@
       if ($('corridaEu').textContent !== eu) $('corridaEu').textContent = eu;
       if ($('corridaRival').textContent !== ele) $('corridaRival').textContent = ele;
       if (!ARTE && t > 6500 + 600) terminar();
-    } else if (modo === 'fim') { estrada(rival, INK, 3, null, .55); estrada(meu, ACC, 6, null, 1); }
+    } else if (modo === 'fim') { estrada(rival, cores.rival, 5, null, .95); estrada(meu, ACC, 6, null, 1); }
     else if (modo === 'replay') {
       const f = quadroAtual(now);
       if (!f) { modo = 'fim'; $('resultado').hidden = false; hud(); }
@@ -501,9 +534,17 @@
       const [x, y] = P(i), n = ordem.indexOf(i), branca = modo === 'replay', eUrg = urg && urg.i === i;
       if (eUrg) { ctx.strokeStyle = ACC; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(x, y, 19, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
       if (i === dicaAlvo && modo === 'plano') { const k = .3; ctx.strokeStyle = ACC; ctx.lineWidth = 2; ctx.globalAlpha = 1 - k; ctx.beginPath(); ctx.arc(x, y, 12 + k * 20, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
+      if (modo === 'plano' && (i === rota.at(-1) || i === hover)) {
+        ctx.save(); ctx.fillStyle = ACC; ctx.strokeStyle = ACC;
+        for (const r of [21, 30, 40]) {
+          ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.globalAlpha = .06; ctx.fill(); ctx.globalAlpha = .18; ctx.stroke();
+        }
+        ctx.restore();
+      }
       if (n < 0) {
-        ctx.strokeStyle = cores.malha; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(x, y + 8); ctx.lineTo(x, y + 24); ctx.stroke();
+        ctx.strokeStyle = '#909798'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x, y + 8); ctx.lineTo(x, y + (W > 760 ? 36 : 23)); ctx.stroke();
       }
       if (!parado && gesto?.tipo === 'entrada' && gesto.cidade === i && modo === 'plano') {
         const p = clamp((now - gesto.inicio) / 290, 0, 1);
@@ -516,7 +557,26 @@
     }
     for (const z of F.zonas) {
       const [x, y] = proj(z.lat, z.lon);
-      rotulo(z.nome, x, y, Math.min(40, z.raio * V.k / (111.2 * 1.25) * .46), z.tipo === 'serra' ? cores.simulacao : cores.rival);
+      const raio = z.raio * V.k / (111.2 * 1.25);
+      if (z.tipo !== 'serra') { rotulo(z.nome, x, y, Math.min(40, raio * .46), cores.rival); continue; }
+      const px = x + raio * .1, py = y - raio * .8, alto = py - (W > 760 ? 46 : 31);
+      const txt = 'Serra ×' + String(z.f).replace('.', ',');
+      fonte(600, W > 760 ? 13 : 11, 't');
+      const largura = ctx.measureText(txt).width + 22;
+      const lado = [1, -1].find(s => {
+        const a = px + Math.min(s * largura, 0), b = a + largura;
+        return a > 4 && b < V.limite - 4 && alto > V.topo - 16 &&
+          !usados.some(u => a < u[2] && b > u[0] && alto < u[3] && alto + 23 > u[1]);
+      });
+      if (!lado) continue;
+      ctx.save(); ctx.translate(px, alto); ctx.scale(lado, 1);
+      ctx.strokeStyle = ctx.fillStyle = '#ffad92'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(0, py - alto); ctx.lineTo(0, 0); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, 3, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(0, 1); ctx.lineTo(largura, 1); ctx.lineTo(largura - 8, 12);
+      ctx.lineTo(largura, 23); ctx.lineTo(0, 23); ctx.fill();
+      ctx.scale(lado, 1); ctx.fillStyle = BG; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(txt, lado === 1 ? 7 : 15 - largura, 13); ctx.restore();
     }
     const [bx, by] = P(0);
     ctx.fillStyle = BG; ctx.fillRect(bx - 10, by - 10, 20, 20);
@@ -535,7 +595,21 @@
       ctx.fill(); ctx.stroke();
     });
   }
-  function laco(now) { desenhar(now); if (!ARTE) requestAnimationFrame(laco); }
+  // Quando o tabuleiro está parado, não redesenhe milhares de pontos a cada quadro.
+  let pendente = false;
+  function agendar() {
+    if (pendente || ARTE) return;
+    pendente = true;
+    requestAnimationFrame(laco);
+  }
+  function laco(now) {
+    pendente = false;
+    desenhar(now);
+    const animando = !parado && (modo === 'analise' ||
+      (modo === 'plano' && (hover || (gesto && now - gesto.inicio < 310))) ||
+      (modo === 'fim' && now - fimEm < 460));
+    if (animando || modo === 'corrida' || (modo === 'replay' && replayAuto)) agendar();
+  }
 
   // ---------- entrada ----------
   function alvo(e) { if (!V) return 0; const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let m = 0, md = RAIO; for (let i = 1; i < F.pts.length; i++) { const [px, py] = P(i), d = Math.hypot(px - x, py - y); if (d < md) { md = d; m = i; } } return m; }
@@ -550,12 +624,15 @@
   $('chips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if ('fechar' in b.dataset) { modo = modo === 'analise' && an.de === 'plano' ? 'plano' : 'fim'; an = null; $('resultado').hidden = modo !== 'fim'; hud(); (modo === 'fim' ? $('resT') : $('pedir')).focus({ preventScroll: true }); } else if (b.dataset.an === 'aplicar') aplicarTroca(); else {
       const cidade = +b.dataset.i;
       parar(cidade);
+      if (e.detail) return;
       const restante = $('chips').querySelector('button');
       (restante || $('largada')).focus({ preventScroll: true });
       restante?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
   });
-  $('chips').addEventListener('focusin', e => { if (e.target.dataset.i) hover = +e.target.dataset.i; });
+  $('chips').addEventListener('pointerover', e => { if (e.pointerType !== 'touch' && e.target.dataset.i) hover = +e.target.dataset.i; });
+  $('chips').addEventListener('pointerleave', () => { hover = 0; });
+  $('chips').addEventListener('focusin', e => { if (e.target.dataset.i && e.target.matches(':focus-visible')) hover = +e.target.dataset.i; });
   $('chips').addEventListener('focusout', e => { if (!e.currentTarget.contains(e.relatedTarget)) hover = 0; });
   $('desfazer').onclick = () => {
     const cidade = rota.pop(); dicaAlvo = 0; aviso = '';
@@ -581,18 +658,28 @@
     const b = e.target.closest('button');
     if (!b || b.disabled) return;
     tocar('controle');
-    carregar('dia' in b.dataset ? D.diario(hoje()) : FASES[+b.dataset.i]);
+    carregar(b.dataset.treino ? P1.criarTreino(D, b.dataset.treino)
+      : 'dia' in b.dataset ? D.diario(hoje()) : FASES[+b.dataset.i]);
     $('abrirFases').focus({ preventScroll: true });
   });
   const acaoRes = e => {
     const b = e.target.closest('button'), a = b && b.dataset.a; if (!a) return;
-    if (a === 'exportar') { try { sessionStorage.setItem('duelo.transferencia', JSON.stringify({ versao: 1, titulo: F.titulo + ' · ' + F.regiaoNome, pontos: [F.pts[0], ...rota.map(i => F.pts[i])], retorno: true, fixarDestino: false, notas: '' })); location.href = 'criar.html'; } catch (e) { b.textContent = 'Armazenamento indisponível'; } } else if (a === 'prox') carregar(FASES[FASES.indexOf(F) + 1]); else if (a === 'de-novo') carregar(F); else if (a === 'editar') { modo = 'plano'; $('resultado').hidden = true; aviso = 'Sua tentativa foi preservada. Desfaça as últimas paradas ou peça uma análise.'; hud(); } else if (a === 'replay') replay(); else if (a === 'analise') analisar();
+    tocar('controle');
+    if (a === 'campanha') { location.href = 'jogar.html'; return; }
+    if (a === 'exportar') { try { sessionStorage.setItem('duelo.transferencia', JSON.stringify({ versao: 1, titulo: F.titulo + ' · ' + F.regiaoNome, pontos: [F.pts[0], ...rota.map(i => F.pts[i])], retorno: true, fixarDestino: false, notas: '' })); location.href = 'criar.html'; } catch (e) { b.textContent = 'Armazenamento indisponível'; } } else if (a === 'prox') carregar(FASES[FASES.indexOf(F) + 1]); else if (a === 'de-novo') carregar(F); else if (a === 'editar') { modo = 'plano'; $('resultado').hidden = true; aviso = 'Desfaça paradas para mudar a ordem.'; hud(); $('desfazer').focus({ preventScroll: true }); } else if (a === 'replay') replay(); else if (a === 'analise') analisar();
     else if (a === 'copiar') {
       const [, m, d] = F.data.split('-'), txt = `Duelo de Rotas, desafio de ${d}/${m} (${F.mundoNome}): ${res.st} de 3 selos, ${D.noPrazo(res.seu, F, rota) && Math.abs(res.seu - F.melhorKm) < 1e-6 ? 'na melhor rota possível' : (res.seu / F.melhorKm * 100 - 100).toFixed(1).replace('.', ',') + '% acima da melhor rota'}.${save.dia.seq > 1 ? ' Sequência de ' + save.dia.seq + ' dias.' : ''}`;
       (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => { b.textContent = 'Resultado copiado'; }, () => { b.textContent = txt; });
     }
   };
   $('resAcoes').addEventListener('click', acaoRes); $('resMais').addEventListener('click', acaoRes);
+  $('modoResultado').onclick = () => {
+    resultadoPorTempo = !resultadoPorTempo;
+    fimEm = performance.now();
+    if (!resultadoPorTempo) realcar(cv);
+    $('modoResultado').textContent = resultadoPorTempo ? 'Ver mapa' : 'Ver por tempo';
+    tocar('controle');
+  };
   const fecharReplay = () => {
     replayAuto = false; simulacao = null; modo = 'fim'; $('resultado').hidden = false; hud();
     $('resultado').querySelector('[data-a="replay"]').focus({ preventScroll: true });
@@ -668,7 +755,17 @@
     addEventListener('resize', () => desenhar(0));
   } else {
     const dia = params.has('dia'), n = +params.get('fase'), prox = FASES.findIndex((f, i) => liberada(i) && !(save.e[f.id] >= 1));
-    carregar(dia ? D.diario(hoje()) : FASES[n && n <= FASES.length && Number.isInteger(n) && liberada(n - 1) ? n - 1 : prox < 0 ? 0 : prox]);
-    requestAnimationFrame(laco);
+    const treino = P1.criarTreino(D, params.get('treino'));
+    carregar(treino || (dia ? D.diario(hoje()) : FASES[n && n <= FASES.length && Number.isInteger(n) && liberada(n - 1) ? n - 1 : prox < 0 ? 0 : prox]));
+    for (const tipo of ['pointermove', 'pointerdown', 'pointerleave', 'keydown', 'focusin', 'focusout', 'click', 'toggle'])
+      document.addEventListener(tipo, agendar, true);
+    addEventListener('resize', agendar);
+    addEventListener('pageshow', agendar);
+    movimento.addEventListener('change', agendar);
+    document.fonts?.ready.then(agendar);
+    const tamanho = new ResizeObserver(agendar);
+    for (const seletor of ['.base', '.tanque', '#resultado .folha__in', '#replayPainel'])
+      tamanho.observe(document.querySelector(seletor));
+    agendar();
   }
 })();

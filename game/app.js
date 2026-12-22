@@ -365,7 +365,7 @@
         const i = inicio+j, f = FASES[i], aberto = liberada(i);
         const legenda = aberto ? f.paradas + ' paradas' : 'Requer fase ' + i;
         return `<button class="etapa" type="button" data-i="${i}" ${aberto ? '' : 'disabled'}
-          ${i === proxima ? 'aria-current="step"' : ''} aria-label="Fase ${i+1} · ${f.regiaoNome} · ${f.rivalNome} · ${legenda} · ${n} selos">
+          ${i === proxima ? 'aria-current="step"' : ''} aria-label="Fase ${i+1} · ${f.regiaoNome} · ${f.rivalNome} · ${legenda} · ${n} ${n === 1 ? 'selo' : 'selos'}">
           <b>${String(i+1).padStart(2,'0')}</b><span>${f.regiaoNome}</span>
           <small>${f.rivalNome}</small>${selos(n)}<small>${legenda}</small></button>`;
       }).join('');
@@ -379,7 +379,7 @@
         </div></section>`;
     }).join('');
     const resumo = `<div class="jornada"><strong>${patente(tot)}</strong>
-      <span>${completos}/18 fases · ${tot}/54 selos · ${trofeus} perfeitas</span>
+      <span>${completos}/18 fases · ${tot}/54 selos · ${trofeus} ${trofeus === 1 ? 'perfeita' : 'perfeitas'}</span>
       <button type="button" class="atalho-modos" data-outros>Diário e treinos ↓</button><div class="marcos">${D.MUNDOS.map((m,k) => `<button type="button" data-ir="${k}" aria-label="Mundo ${k+1} · ${m.nome}" style="--tom:${coresMundo[k]}" ${liberada(k*3) ? 'class="aberto"' : ''}>${k+1}</button>`).join('')}</div></div>`;
     $('grade').innerHTML = resumo + mapa + '<h3 class="mundo" id="outros">Outros modos</h3>' + h;
     $('fases').hidden = false; hud();

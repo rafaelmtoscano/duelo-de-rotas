@@ -53,3 +53,9 @@ const marca = registrarTempo(fora, 150, true);
 assert.deepEqual(registrarTempo(marca, 100, false), { ultimo: 100, melhor: 150 });
 assert.equal(registrarTempo(marca, 140, true).melhor, 140);
 assert.equal(registrarTempo(marca, 160, true).melhor, 150);
+
+const { reordenar } = require('./piloto.js');
+assert.deepEqual(reordenar(jogador,4,2), [3,2,4,1]);
+assert.deepEqual(reordenar(jogador,1,3,true), [4,1,2,3]);
+assert.deepEqual(reordenar(jogador,1,0), jogador);
+assert.deepEqual(jogador,[4,3,2,1]);

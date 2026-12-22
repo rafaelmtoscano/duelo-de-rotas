@@ -44,7 +44,12 @@
   let F, rota = [], modo = 'plano', t0 = 0, hover = 0, res = null, quadros = null, W = 0, H = 0, V = null, usouDica = false, dicaAlvo = 0, aviso = '', an = null;
 
   // ---------- estado ----------
+  let edicoes = [], origem = 0, arraste = null, inverter = false;
+  function limparEdicao() {
+    origem = 0; arraste = null; inverter = false; hover = 0;
+  }
   function carregar(f) {
+    limparEdicao(); edicoes = [];
     F = f;
     resultadoPorTempo = false;
     rota = []; res = null; quadros = null; gesto = null; simulacao = null; hover = 0;
@@ -53,9 +58,10 @@
     realcar($('faseTxt'));
   }
   const fechada = () => rota.length === F.paradas;
-  function rodado() { let s = 0; rota.forEach((c, i) => { s += F.D[i ? rota[i - 1] : 0][c]; }); return fechada() ? s + F.D[rota[rota.length - 1]][0] : s; }
+  function rodado(t = rota) { let s = 0; t.forEach((c, i) => { s += F.D[i ? t[i - 1] : 0][c]; }); return t.length === F.paradas ? s + F.D[t.at(-1)][0] : s; }
   function parar(i) {
     if (modo !== 'plano' || !i || rota.includes(i)) return;
+    limparEdicao(); edicoes.push(rota.slice());
     gesto = { tipo: 'entrada', inicio: performance.now(), cidade: i };
     tocar('parada');
     rota.push(i); hover = 0; dicaAlvo = 0; aviso = ''; hud();
@@ -63,7 +69,7 @@
   }
   function largar() {
     if (!fechada() || modo !== 'plano') return;
-    modo = 'corrida'; t0 = performance.now();
+    limparEdicao(); modo = 'corrida'; t0 = performance.now();
     if (parado) { terminar(true); return; }
     tocar('largada'); hud(); $('verResultado').focus({ preventScroll: true });
   }
@@ -245,7 +251,7 @@
   }
   function aplicarTroca() {
     if (!an || !an.fix) return; const g = an.fix.ganho, corrigeUrgencia = an.fix.tipo === 'urgencia';
-    rota = an.fix.t.slice(); an = null; res = null; modo = 'plano'; usouDica = true;
+    limparEdicao(); edicoes.push(rota.slice()); rota = an.fix.t.slice(); an = null; res = null; modo = 'plano'; usouDica = true;
     tocar('controle');
     aviso = corrigeUrgencia ? 'Urgência corrigida · até 2 selos.' : `−${tm(g)} · até 2 selos.`;
     hud();
@@ -279,7 +285,10 @@
       $('contagemParadas').textContent = `${rota.length}/${F.paradas} paradas`;
       const ordem = [F.pts[0][0], ...rota.map(i => F.pts[i][0])];
       if (fechou) ordem.push(F.pts[0][0]);
-      $('ordemPiloto').textContent = ordem.join(' → ');
+      $('inverter').hidden = rota.length < 2;
+      $('inverter').setAttribute('aria-pressed', String(inverter));
+      $('ordemPiloto').innerHTML = ordem.map((nome, i) => !i || i > rota.length ? nome :
+        `<button type="button" data-ordem="${rota[i-1]}" aria-pressed="${origem === rota[i-1]}">${i} · ${nome}</button>`).join(' → ');
       $('ordemPiloto').title = ordem.join(' → ');
       $('ordemPiloto').scrollLeft = $('ordemPiloto').scrollWidth;
     }
@@ -293,6 +302,10 @@
         : fechou ? `${tm(Math.max(0, F.tanque - kmr))} de folga.`
         : !rota.length ? F.treino === 'serra' ? 'Escolha Pelotas para ver o custo da serra.'
           : 'Escolha as paradas. Volte à base.' : '');
+    if (plano && (origem || inverter)) $('dica').textContent = inverter
+      ? (origem ? 'Escolha o fim do trecho.' : 'Escolha o início do trecho.')
+      : 'Escolha a nova posição ou toque de novo para cancelar.';
+    else if (plano && rota.length >= 2 && !$('dica').textContent) $('dica').textContent = 'Arraste um número ou toque em dois para mover.';
     $('regraUrgente').hidden = !plano || !urg || rota.includes(urg.i) || urgTarde;
     if (!$('regraUrgente').hidden) $('regraUrgente').textContent = `Urgente · ${F.pts[urg.i][0]} até a ${urg.ate}ª`;
     $('chips').innerHTML = plano ? F.pts.map((p, i) => i && !rota.includes(i)
@@ -315,6 +328,7 @@
     $('somTopo').title = save.som ? 'Som ligado' : 'Som desligado';
   }
   function abrirFases() {
+    limparEdicao();
     tocar('controle');
     const d = D.diario(hoje()), [a, m, dd] = d.data.split('-'), selos = n => `<span class="tile__s">${[1, 2, 3].map(k => `<i class="${k <= n ? 'on' : ''}"></i>`).join('')}</span>`, tot = selosTotal();
     let h = `<p class="resumo"><b>${patente(tot)}</b> · ${tot} de ${FASES.length * 3} selos</p>`
@@ -462,8 +476,9 @@
     }
     terreno();
 
-    const meu = ciclo(rota, !fechada()), rival = ciclo(F.rivalRota), seu = rodado();
-    let ordem = rota, q = null;
+    const prevista = arraste?.prevista || rota;
+    const meu = ciclo(prevista, !fechada()), rival = ciclo(F.rivalRota), seu = rodado(prevista);
+    let ordem = prevista, q = null;
     if (modo === 'plano') {
       if (rota.length) {
         let visivel = null;
@@ -551,7 +566,7 @@
       const [x, y] = P(i), n = ordem.indexOf(i), branca = modo === 'replay', eUrg = urg && urg.i === i;
       if (eUrg) { ctx.strokeStyle = ACC; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(x, y, 19, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
       if (i === dicaAlvo && modo === 'plano') { const k = .3; ctx.strokeStyle = ACC; ctx.lineWidth = 2; ctx.globalAlpha = 1 - k; ctx.beginPath(); ctx.arc(x, y, 12 + k * 20, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
-      if (modo === 'plano' && (i === rota.at(-1) || i === hover)) {
+      if (modo === 'plano' && (i === (origem || prevista.at(-1)) || i === hover)) {
         ctx.save(); ctx.fillStyle = ACC; ctx.strokeStyle = ACC;
         for (const r of [21, 30, 40]) {
           ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -602,6 +617,11 @@
       const origem = rota.at(-1) || 0, [x, y] = P(hover);
       pilula(resumoTrecho(origem, hover), clamp(x, 80, W - 80), Math.max(y - 26, V.topo - 9));
     }
+    if (arraste?.movendo) {
+      ctx.save(); ctx.setLineDash([3,5]); ctx.strokeStyle = ACC; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(...P(origem)); ctx.lineTo(arraste.x, arraste.y); ctx.stroke(); ctx.restore();
+      pilula(D.valida(prevista, F.urgente) ? tm(seu) : 'Urgência atrasada', clamp(arraste.x,90,W-90), arraste.y-36);
+    }
     if (q) q.forEach(([p, cor]) => {
       const offset = (cor === ACC ? -1 : 1) * 5.5 * p.sentido;
       const x = p.x - Math.sin(p.ang) * offset, y = p.y + Math.cos(p.ang) * offset;
@@ -630,13 +650,69 @@
 
   // ---------- entrada ----------
   function alvo(e) { if (!V) return 0; const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let m = 0, md = RAIO; for (let i = 1; i < F.pts.length; i++) { const [px, py] = P(i), d = Math.hypot(px - x, py - y); if (d < md) { md = d; m = i; } } return m; }
+  function escolherPosicao(i) {
+    if (!origem || origem === i) {
+      origem = origem === i ? 0 : i;
+      if (!origem) inverter = false;
+    } else {
+      const antes = rodado();
+      edicoes.push(rota.slice());
+      rota = P1.reordenar(rota, origem, i, inverter);
+      const delta = rodado() - antes;
+      limparEdicao(); gesto = null; dicaAlvo = 0;
+      aviso = !D.valida(rota,F.urgente) ? 'Urgência atrasada.' : rodado() > F.tanque ? 'Prazo excedido.' :
+        Math.abs(delta) < 1e-6 ? 'Mesmo tempo.' : (delta < 0 ? '−' : '+') + tm(Math.abs(delta)) + ' na viagem';
+      realcar($('rodado'));
+    }
+    tocar('controle'); hud();
+  }
+  $('inverter').onclick = () => {
+    inverter = !inverter; origem = 0; aviso = ''; hud();
+  };
+  $('ordemPiloto').onclick = e => {
+    const i = +e.target.dataset.ordem;
+    if (!i) return;
+    escolherPosicao(i);
+    $('ordemPiloto').querySelector('[data-ordem="' + i + '"]').focus();
+  };
   cv.addEventListener('pointerdown', e => {
+    if (!e.isPrimary || e.button !== 0) return;
     if (modo === 'corrida') { terminar(true); return; }
     const cidade = alvo(e);
     if (modo === 'replay' && cidade) { simular(cidade); return; }
-    parar(cidade);
+    if (modo !== 'plano') return;
+    if (!cidade) { limparEdicao(); hud(); return; }
+    if (rota.includes(cidade) && rota.length >= 2) {
+      if (origem) { escolherPosicao(cidade); return; }
+      cv.setPointerCapture(e.pointerId);
+      origem = cidade; hover = 0; gesto = null;
+      arraste = { id:e.pointerId, x0:e.clientX, y0:e.clientY };
+    } else parar(cidade);
   });
-  cv.addEventListener('pointermove', e => { if (modo !== 'plano' || e.pointerType === 'touch') return; const a = alvo(e); hover = rota.includes(a) ? 0 : a; cv.style.cursor = hover ? 'pointer' : 'crosshair'; });
+  cv.addEventListener('pointermove', e => {
+    if (modo !== 'plano') return;
+    const a = alvo(e);
+    if (arraste && arraste.id === e.pointerId) {
+      if (Math.hypot(e.clientX-arraste.x0,e.clientY-arraste.y0) > 6) arraste.movendo = true;
+      arraste.x = e.clientX; arraste.y = e.clientY;
+      arraste.prevista = P1.reordenar(rota,origem,a,inverter);
+      $('rodado').textContent = 'Viagem ' + tm(rodado(arraste.prevista));
+      return;
+    }
+    if (e.pointerType === 'touch') return;
+    hover = rota.includes(a) ? 0 : a;
+    cv.style.cursor = hover ? 'pointer' : a && rota.length > 1 ? 'grab' : 'crosshair';
+  });
+  cv.addEventListener('pointerup', e => {
+    if (!arraste || arraste.id !== e.pointerId) return;
+    const a = alvo(e), mover = arraste.movendo;
+    arraste = null;
+    if (mover && a !== origem && rota.includes(a)) escolherPosicao(a);
+    else { if (mover) limparEdicao(); hud(); }
+  });
+  cv.addEventListener('lostpointercapture', () => {
+    if (arraste) { limparEdicao(); hud(); }
+  });
   cv.addEventListener('pointerleave', () => { hover = 0; });
   $('chips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if ('fechar' in b.dataset) { modo = modo === 'analise' && an.de === 'plano' ? 'plano' : 'fim'; an = null; $('resultado').hidden = modo !== 'fim'; hud(); (modo === 'fim' ? $('resT') : $('pedir')).focus({ preventScroll: true }); } else if (b.dataset.an === 'aplicar') aplicarTroca(); else {
       const cidade = +b.dataset.i;
@@ -652,9 +728,14 @@
   $('chips').addEventListener('focusin', e => { if (e.target.dataset.i && e.target.matches(':focus-visible')) hover = +e.target.dataset.i; });
   $('chips').addEventListener('focusout', e => { if (!e.currentTarget.contains(e.relatedTarget)) hover = 0; });
   $('desfazer').onclick = () => {
-    const cidade = rota.pop(); dicaAlvo = 0; aviso = '';
+    limparEdicao();
+    const cidade = rota.at(-1);
+    const antes = rota.length;
+    rota = edicoes.pop() || rota.slice(0,-1);
+    gesto = null;
+    dicaAlvo = 0; aviso = '';
     if (cidade) {
-      gesto = { tipo: 'saida', inicio: performance.now(), cidade, de: rota.at(-1) || 0 };
+      if (antes > rota.length) gesto = { tipo: 'saida', inicio: performance.now(), cidade, de: rota.at(-1) || 0 };
       tocar('desfazer');
     }
     hud();
@@ -740,6 +821,7 @@
   addEventListener('keydown', e => {
     if (e.key === 'Escape') {
       if (!$('fases').hidden) $('fecharFases').click();
+      else if (modo === 'plano') { limparEdicao(); hud(); }
       else if (modo === 'replay' && !$('replaySimulacao').hidden) $('voltarDoTeste').click();
       else if (modo === 'replay') fecharReplay();
     }

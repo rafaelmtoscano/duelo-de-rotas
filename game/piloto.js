@@ -181,7 +181,20 @@
     return { ultimo: tempo, melhor: valido ? Math.min(melhor ?? Infinity, tempo) : melhor };
   }
 
-  const piloto = { registrarTempo, primeiraDiferenca, simularEscolha, comporRota, resultado, faseLiberada, criarTreino, efeitoTrecho, contornosSerra, criarSons, desenharComposicao };
+  function reordenar(rota, de, para, inverter = false) {
+    const a = rota.indexOf(de), b = rota.indexOf(para), nova = rota.slice();
+    if (a < 0 || b < 0 || a === b) return nova;
+    if (inverter) {
+      const inicio = Math.min(a,b), fim = Math.max(a,b) + 1;
+      nova.splice(inicio, fim - inicio, ...rota.slice(inicio, fim).reverse());
+    } else {
+      nova.splice(a, 1);
+      nova.splice(b, 0, de);
+    }
+    return nova;
+  }
+
+  const piloto = { reordenar, registrarTempo, primeiraDiferenca, simularEscolha, comporRota, resultado, faseLiberada, criarTreino, efeitoTrecho, contornosSerra, criarSons, desenharComposicao };
   if (typeof module !== 'undefined' && module.exports) module.exports = piloto;
   else root.PilotoRotas = piloto;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

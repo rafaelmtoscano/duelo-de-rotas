@@ -10,23 +10,21 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/system.css">
-<link rel="stylesheet" href="assets/motion/motion.css">
+<link rel="stylesheet" href="assets/system.css?v=2">
+<link rel="stylesheet" href="assets/motion/motion.css?v=2">
 <style>
 :root {
   --p-bg: #111111; --p-surface: #1c1c1c; --p-ink: #f2f2f2; --p-muted: #8f8f8f;
   --p-accent: #a08672; --p-accent-ink: #111111; --p-action: #a08672; --p-action-ink: #111111;
-  --p-inv-bg: #f2f2f2; --p-inv-surface: #e0e0e0; --p-inv-ink: #111111; --p-inv-muted: #5c5c5c;
-  --p-inv-accent: #a08672; --p-inv-accent-ink: #111111; --p-inv-action: #a08672; --p-inv-action-ink: #111111;
   --font-display: "Epilogue", system-ui, sans-serif;
   --font-text: "Epilogue", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  --display-weight: 400; --display-tracking: -0.035em; --ly-scale: 0.97;
+  --display-weight: 400; --display-tracking: -0.035em;
 }
 </style>
-<link rel="stylesheet" href="game/game.css?v=16">
+<link rel="stylesheet" href="game/game.css?v=17">
 <link rel="stylesheet" href="assets/rotas.css?v=2">
-<link rel="stylesheet" href="game/piloto.css?v=14">
+<link rel="stylesheet" href="game/piloto.css?v=15">
 <link rel="stylesheet" href="assets/interacoes.css?v=1">
 </head>
 <body class="jogo piloto">
@@ -44,7 +42,6 @@
 
 <div class="tanque">
   <div class="tanque__txt"><span id="rodado"></span><span id="infoFase"></span><span id="tanqueTxt"></span></div>
-  <div class="tanque__barra"><i id="tanqueFill"></i></div>
   <ul id="terrenoLegenda" class="terreno-legenda" aria-label="Condições desta fase" hidden></ul>
 </div>
 
@@ -88,7 +85,7 @@
 
 <div class="folha" id="fases" role="dialog" aria-modal="true" aria-labelledby="fasesT" hidden>
   <div class="folha__in">
-    <div class="folha__topo"><h2 id="fasesT"><span class="so-largo">Mundos e fases</span><span class="so-estreito">Fases</span></h2><div class="par"><a class="btn btn--secondary btn--sm" href="criar.html">Criar rota</a><button class="btn btn--secondary btn--sm" id="som2" hidden type="button" aria-pressed="true">Som ligado</button><button class="btn btn--secondary btn--sm" id="fecharFases" type="button" aria-label="Fechar fases">×</button></div></div>
+    <div class="folha__topo"><h2 id="fasesT"><span class="so-largo">Mundos e fases</span><span class="so-estreito">Fases</span></h2><div class="par"><a class="btn btn--secondary btn--sm" href="criar.html">Criar rota</a><button class="btn btn--secondary btn--sm" id="fecharFases" type="button" aria-label="Fechar fases">×</button></div></div>
     <div class="grade" id="grade"></div>
   </div>
 </div>
@@ -124,6 +121,6 @@
 
 <script src="game/engine.js?v=16"></script>
 <script src="game/piloto.js?v=11"></script>
-<script src="game/app.js?v=30"></script>
+<script src="game/app.js?v=31"></script>
 </body>
 </html>

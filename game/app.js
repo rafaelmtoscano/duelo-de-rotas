@@ -431,7 +431,6 @@
     }
     $('rodado').textContent = `Viagem ${tm(kmr)}`;
     $('tanqueTxt').textContent = `Prazo ${tm(F.tanque)}`;
-    $('tanqueFill').style.transform = `scaleX(${clamp(1 - kmr / F.tanque, 0, 1)})`;
     document.querySelector('.tanque').classList.toggle('seco', tarde || urgTarde);
     $('dica').textContent = modo === 'analise' ? an.txt : !plano ? '' : aviso
       || (urgTarde ? 'Entrega atrasada.'
@@ -463,8 +462,7 @@
     $('replayPainel').hidden = modo !== 'replay';
     if (modo === 'analise') { $('chips').innerHTML = (an.fix ? '<button class="chip chip--forte" data-an="aplicar" type="button">Aplicar a troca<span class="so-largo"> e continuar</span></button>' : '') + '<button class="chip" data-fechar type="button">' + 'Voltar<span class="so-largo">' + (an.de === 'plano' ? ' à rota' : ' ao resultado') + '</span>' + '</button>'; $('chips').hidden = false; }
     $('analise').hidden = modo !== 'analise';
-    for (const b of [$('som2'), $('somTopo')]) b.setAttribute('aria-pressed', String(save.som));
-    $('som2').textContent = save.som ? 'Som ligado' : 'Som desligado';
+    $('somTopo').setAttribute('aria-pressed', String(save.som));
     $('somTopo').title = save.som ? 'Som ligado' : 'Som desligado';
   }
   function exibirMundo(k) {
@@ -1041,7 +1039,7 @@
   $('verResultado').onclick = () => { if (modo === 'corrida') terminar(true); };
   $('pedir').onclick = pedirDica;
   $('largada').onclick = largar;
-  $('somTopo').onclick = $('som2').onclick = () => {
+  $('somTopo').onclick = () => {
     save.som = !save.som; gravar(); hud();
     if (save.som) tocar('controle');
     else sons.parar();
@@ -1079,7 +1077,28 @@
       return;
     }
     if (a === 'campanha') { location.href = 'jogar.html'; return; }
-    if (a === 'exportar') { try { sessionStorage.setItem('duelo.transferencia', JSON.stringify({ versao: 1, titulo: F.titulo + ' · ' + F.regiaoNome, pontos: [F.pts[0], ...rota.map(i => F.pts[i])], retorno: true, fixarDestino: false, notas: '' })); location.href = 'criar.html'; } catch (e) { b.textContent = 'Armazenamento indisponível'; } } else if (a === 'editar') { modo = 'plano'; $('resultado').hidden = true; aviso = 'Arraste os números para mudar a ordem.'; hud(); $('desfazer').focus({ preventScroll: true }); } else if (a === 'analise') analisar();
+    if (a === 'exportar') {
+      const roteiro = {
+        versao: 1,
+        titulo: F.titulo + ' · ' + F.regiaoNome,
+        pontos: [F.pts[0], ...rota.map(i => F.pts[i])],
+        retorno: true,
+        fixarDestino: false,
+        notas: '',
+      };
+      try {
+        sessionStorage.setItem('duelo.transferencia', JSON.stringify(roteiro));
+        location.href = 'criar.html';
+      } catch {
+        b.textContent = 'Armazenamento indisponível';
+      }
+    } else if (a === 'editar') {
+      modo = 'plano';
+      $('resultado').hidden = true;
+      aviso = 'Arraste os números para mudar a ordem.';
+      hud();
+      $('desfazer').focus({ preventScroll: true });
+    } else if (a === 'analise') analisar();
     else if (a === 'copiar') {
       const [, m, d] = F.data.split('-'), txt = `Duelo de Rotas, desafio de ${d}/${m} (${F.mundoNome}): ${res.st} de 3 selos, ${D.noPrazo(res.seu, F, rota) && Math.abs(res.seu - F.melhorKm) < 1e-6 ? 'na melhor rota possível' : (res.seu / F.melhorKm * 100 - 100).toFixed(1).replace('.', ',') + '% acima da melhor rota'}.${save.dia.seq > 1 ? ' Sequência de ' + save.dia.seq + ' dias.' : ''}`;
       (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => { b.textContent = 'Resultado copiado'; }, () => { b.textContent = txt; });

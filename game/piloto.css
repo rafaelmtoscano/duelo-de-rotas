@@ -15,11 +15,7 @@
 .piloto .topo { height: 78px; }
 .piloto .topo__fase, .piloto .tanque__txt { font-family: var(--font-mono); font-weight: 400; }
 .piloto .tanque { top: calc(78px + env(safe-area-inset-top)); gap: 9px; }
-.piloto .tanque__barra { background: #3a3d40; }
 .piloto .base { padding-top: 14px; }
-.piloto .base::before {
-  content: ""; position: absolute; inset: 0 32px auto; height: 1px; background: #4c4f53;
-}
 .piloto .dica { color: var(--ink); }
 .piloto .dica:empty { display: none; }
 .piloto .ordem-piloto {
@@ -48,7 +44,6 @@
   background: #232529; border-color: #45484c; border-radius: 16px; box-shadow: none;
   backdrop-filter: none;
 }
-.piloto[data-modo="replay"] .base::before, .piloto[data-modo="fim"] .base::before { display: none; }
 .piloto .replay-leitura { overflow: auto; min-height: 0; padding: 4px 3px; }
 .piloto .replay-leitura p { color: var(--ink); }
 .piloto .replay-cab .chip, .piloto .replay-controles .chip { min-height: 44px; height: auto; padding: 7px 10px; }
@@ -109,7 +104,6 @@
   .piloto .topo__fim { gap: 6px; }
   .piloto .topo__fase { font-size: 11px; }
   .piloto .tanque { top: calc(61px + env(safe-area-inset-top)); }
-  .piloto .base::before { inset-inline: 16px; }
   .piloto .base { gap: 7px; background: var(--bg); }
   .piloto .dica { font-size: 13px; }
   .piloto .ordem-piloto { font-size: 11px; }
@@ -152,7 +146,6 @@
   --line: #3a3d40; --line-strong: #575b61;
 }
 .piloto .topo__fim .btn { min-height: 44px; }
-.piloto .tanque__barra i { background: var(--p-accent); }
 .piloto .resultado-legenda { z-index: 1; }
 .piloto #resultado .folha__in { position: relative; }
 .piloto #resultado .res__mais button { text-decoration-color: #191a1c88; }
@@ -167,7 +160,6 @@
 .piloto .tanque__txt { display: grid; grid-template-columns: 1fr auto 1fr; }
 .piloto #tanqueTxt { text-align: right; }
 .piloto #infoFase { color: var(--muted); text-align: center; }
-.piloto .tanque.seco .tanque__barra i { background: var(--rota-rival); }
 .ordem-rota {
   grid-column: 1 / -1; display: flex; gap: 12px; align-items: center; min-width: 0;
   color: var(--muted); font: 400 12px/1.55 var(--font-mono);
@@ -304,7 +296,6 @@
 .etapa span, .etapa small { text-shadow:0 0 4px var(--bg),0 0 8px var(--bg); }
 
 /* Planejamento direto no mapa. A navegação por Tab mantém todas as cidades acessíveis. */
-.piloto .base::before, .piloto .tanque__barra { display:none; }
 .piloto .tanque { gap:0; }
 .piloto .tanque__txt { grid-template-columns:1fr auto 1fr; gap:6px; }
 .piloto #infoFase { grid-area:1/2; }

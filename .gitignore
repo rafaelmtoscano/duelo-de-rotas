@@ -12,3 +12,6 @@ coverage/
 .env
 .env.*
 !.env.example
+
+# Configuração local do Netlify
+.netlify/

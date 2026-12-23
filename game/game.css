@@ -1,4 +1,4 @@
-/* Tela do jogo. Tokens, botões e marca vêm de assets/system.css (taste-skill); aqui só o que é do tabuleiro. */
+/* Layout e controles do tabuleiro. */
 html, body.jogo { height: 100%; }
 body.jogo { overflow: hidden; background: var(--bg); color: var(--ink); touch-action: manipulation; }
 #mapa { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
@@ -16,8 +16,6 @@ body.jogo { overflow: hidden; background: var(--bg); color: var(--ink); touch-ac
 .tanque { top: calc(64px + env(safe-area-inset-top, 0px)); display: grid; gap: 6px; }
 .tanque__txt { display: flex; justify-content: space-between; gap: 16px; font: 400 13px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; }
 .tanque__txt span:last-child { color: var(--muted); }
-.tanque__barra { height: 8px; border-radius: 4px; background: color-mix(in oklab, var(--ink) 14%, transparent); overflow: hidden; }
-.tanque__barra i { display: block; height: 100%; width: 100%; border-radius: 4px; background: var(--accent); transform-origin: left; transition: transform .35s var(--ease); }
 .tanque.seco .tanque__txt span:first-child { color: var(--accent); }
 
 .base { bottom: 0; padding-bottom: max(16px, env(safe-area-inset-bottom, 0px)); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 20px; align-items: end; }
@@ -70,7 +68,7 @@ body.arte-limpa .topo, body.arte-limpa .tanque, body.arte-limpa .base { display:
   .acoes .btn--primary { grid-column: 1 / -1; }
   .acoes .btn { padding: 0 12px; }
 }
-@media (prefers-reduced-motion: reduce) { .tanque__barra i, .chip, .tile { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .chip, .tile { transition: none; } }
 
 /* mundos, patente e desafio do dia na folha de fases */
 .resumo, .mundo, .tile--dia { grid-column: 1 / -1; }
@@ -173,8 +171,6 @@ body.jogo { background: radial-gradient(120% 90% at 50% 40%, #171717 0%, var(--b
 .tanque { gap: 8px; }
 .tanque__txt { font: 400 12px/1.2 var(--font-mono); color: var(--muted); letter-spacing: .02em; }
 .tanque__txt span:first-child { color: var(--ink); }
-.tanque__barra { height: 2px; border-radius: 1px; background: color-mix(in oklab, var(--ink) 10%, transparent); }
-.tanque__barra i { border-radius: 1px; }
 .chip { border-color: color-mix(in oklab, var(--ink) 12%, transparent); background: color-mix(in oklab, var(--surface) 70%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); font-weight: 400; }
 .dica { font-size: 15px; color: color-mix(in oklab, var(--ink) 86%, var(--bg)); }
 .folha { background: color-mix(in oklab, var(--bg) 62%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
